@@ -226,7 +226,7 @@ class TimerController extends ChangeNotifier {
 
   void _completePhase() {
     final TimerPhase completedPhase = _phase;
-    onPhaseCompleted?.call(completedPhase, durationMinutesFor(completedPhase));
+    final int completedDuration = durationMinutesFor(completedPhase);
 
     if (completedPhase == TimerPhase.pomodoro) {
       _completedToday += 1;
@@ -242,6 +242,8 @@ class TimerController extends ChangeNotifier {
       _runState = TimerRunState.idle;
       if (_settings.autoStartBreaks) {
         start();
+      } else {
+        notifyListeners();
       }
     } else {
       _phase = TimerPhase.pomodoro;
@@ -249,10 +251,13 @@ class TimerController extends ChangeNotifier {
       _runState = TimerRunState.idle;
       if (_settings.autoStartPomodoros) {
         start();
+      } else {
+        notifyListeners();
       }
     }
 
-    notifyListeners();
+    // Fire last, so listeners observe the already-active next phase.
+    onPhaseCompleted?.call(completedPhase, completedDuration);
   }
 
   @override

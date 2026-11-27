@@ -257,6 +257,16 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     await _windowService.forceClose();
   }
 
+  void _showBanner(String message) {
+    try {
+      _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (_) {
+      // No ScaffoldMessenger available (e.g. Mini Mode): ignore.
+    }
+  }
+
   void _handlePhaseCompleted(TimerPhase phase, int durationMinutes) {
     final activeTask = _taskController.activeTask;
     _statsController.recordSession(
@@ -271,18 +281,14 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     }
     if (_settingsController.settings.playAlarmSound) {
       _soundService.playAlarm(_settingsController.settings.volume);
-      _messengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text(_phaseAnnouncement(phase))),
-      );
+      _showBanner(_phaseAnnouncement(phase));
     }
   }
 
   void _handleOneMinuteLeft() {
     if (_settingsController.settings.notifyOneMinuteLeft) {
       _soundService.playOneMinuteWarning(_settingsController.settings.volume);
-      _messengerKey.currentState?.showSnackBar(
-        const SnackBar(content: Text('1 minute remaining')),
-      );
+      _showBanner('1 minute remaining');
     }
   }
 

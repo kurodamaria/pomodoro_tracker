@@ -95,6 +95,30 @@ void main() {
       controller.dispose();
     });
 
+    test('autoStartBreaks transitions into a running short break', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 5,
+          autoStartBreaks: true,
+        ),
+      );
+
+      controller.start();
+      for (int i = 0; i < 60; i++) {
+        controller.tick();
+      }
+
+      expect(controller.phase, TimerPhase.shortBreak);
+      expect(controller.runState, TimerRunState.running);
+      expect(controller.remainingSeconds, 300);
+
+      controller.tick();
+      expect(controller.remainingSeconds, 299);
+
+      controller.dispose();
+    });
+
     test('onPhaseCompleted fires with the finished phase and duration', () {
       final controller = TimerController(
         settings: const TimerSettings(
