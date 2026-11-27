@@ -16,5 +16,5 @@
 2. **Stay within scope:** Only create or edit files listed in `TARGETS`. Do not refactor unrelated files.
 3. **No silent stubs:** Never leave `TODO` comments or empty `onPressed: () {}` callbacks without explicit instruction.
 4. **Always verify:** Run `flutter analyze && flutter test` after every edit and fix all warnings, lints, or test failures before reporting done.
-5. **Propose a commit, never auto-commit:** Never run `git commit` or `git push` yourself. Once `flutter analyze && flutter test` passes, end your response with a single copy-pasteable `git add` and `git commit -m "<type>: <summary>"` command for the user to run after manual verification.
-6. **Terse responses only:** Do not recap instructions, paste code snippets, or summarize unchanged code. Report only: (a) files created/edited, (b) `flutter analyze && flutter test` result, and (c) the proposed `git add && git commit` command.
+5. **Commit directly, never push:** Once `flutter analyze && flutter test` passes, stage exactly the files you changed and run `git commit -m "<type>: <summary>"` yourself. Do not hand a proposed commit command back to the user to run, and never run `git push`.
+6. **Terse responses only:** Do not recap instructions, paste code snippets, or summarize unchanged code. Report only: (a) files created/edited, (b) `flutter analyze && flutter test` result, and (c) the commit you created (short hash + message).
