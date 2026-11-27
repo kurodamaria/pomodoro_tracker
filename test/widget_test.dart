@@ -199,4 +199,35 @@ void main() {
     expect(find.byType(MiniTimerView), findsNothing);
     expect(find.byType(TodoSection), findsOneWidget);
   });
+
+  testWidgets('Break phase offers SKIP instead of PAUSE',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+      ),
+    );
+
+    // Switching to Short Break leaves it idle with START + SKIP.
+    await tester.tap(find.text('Short Break'));
+    await tester.pumpAndSettle();
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('SKIP'), findsOneWidget);
+
+    // Running a break shows SKIP + STOP, never PAUSE or RESUME.
+    await tester.tap(find.text('START'));
+    await tester.pump();
+    expect(find.text('PAUSE'), findsNothing);
+    expect(find.text('RESUME'), findsNothing);
+    expect(find.text('SKIP'), findsOneWidget);
+    expect(find.text('STOP'), findsOneWidget);
+
+    // Skipping the break returns to an idle Pomodoro.
+    await tester.tap(find.text('SKIP'));
+    await tester.pumpAndSettle();
+    expect(find.text('25 : 00'), findsOneWidget);
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('PAUSE'), findsNothing);
+  });
 }

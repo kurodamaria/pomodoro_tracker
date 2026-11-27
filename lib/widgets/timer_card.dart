@@ -163,6 +163,30 @@ class TimerCard extends StatelessWidget {
   }
 
   Widget _buildControls(BuildContext context) {
+    if (controller.phase != TimerPhase.pomodoro) {
+      // Breaks never pause: they only start, skip, or stop.
+      if (controller.runState == TimerRunState.idle) {
+        return Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: <Widget>[
+            _ControlButton(label: 'START', onPressed: controller.start),
+            _ControlButton(label: 'SKIP', onPressed: controller.skipPhase),
+          ],
+        );
+      }
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
+        children: <Widget>[
+          _ControlButton(label: 'SKIP', onPressed: controller.skipPhase),
+          _ControlButton(label: 'STOP', onPressed: controller.stop),
+        ],
+      );
+    }
+
     switch (controller.runState) {
       case TimerRunState.idle:
         return Wrap(

@@ -139,65 +139,82 @@ class MiniTimerView extends StatelessWidget {
   }
 
   Widget _buildControls() {
+    final bool isBreak = controller.phase != TimerPhase.pomodoro;
+
+    if (isBreak) {
+      // Breaks never pause: they only start, skip, or stop.
+      if (controller.runState == TimerRunState.idle) {
+        return _buttonRow(<Widget>[
+          _actionButton('START', Icons.play_arrow, controller.start),
+          _actionButton('SKIP', Icons.fast_forward, controller.skipPhase),
+        ]);
+      }
+      return _buttonRow(<Widget>[
+        _actionButton('SKIP', Icons.fast_forward, controller.skipPhase),
+        _actionButton('STOP', Icons.stop, controller.stop),
+      ]);
+    }
+
     late final String primaryLabel;
     late final IconData primaryIcon;
     late final VoidCallback primaryAction;
-    late final bool primaryEnabled;
 
     switch (controller.runState) {
       case TimerRunState.idle:
         primaryLabel = 'START';
         primaryIcon = Icons.play_arrow;
         primaryAction = controller.start;
-        primaryEnabled = true;
       case TimerRunState.running:
         primaryLabel = 'PAUSE';
         primaryIcon = Icons.pause;
         primaryAction = controller.pause;
-        primaryEnabled = true;
       case TimerRunState.paused:
         primaryLabel = 'RESUME';
         primaryIcon = Icons.play_arrow;
         primaryAction = controller.resume;
-        primaryEnabled = true;
     }
 
     final bool canStop = controller.runState != TimerRunState.idle;
 
+    return _buttonRow(<Widget>[
+      _actionButton(primaryLabel, primaryIcon, primaryAction),
+      _actionButton('STOP', Icons.stop, canStop ? controller.stop : null),
+    ]);
+  }
+
+  Widget _buttonRow(List<Widget> children) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        TextButton.icon(
-          onPressed: primaryEnabled ? primaryAction : null,
-          style: TextButton.styleFrom(foregroundColor: Colors.white),
-          icon: Icon(primaryIcon, size: 18),
-          label: Text(
-            primaryLabel,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        TextButton.icon(
-          onPressed: canStop ? controller.stop : null,
-          style: TextButton.styleFrom(
-            foregroundColor: Colors.white,
-            disabledForegroundColor: Colors.white.withValues(alpha: 0.5),
-          ),
-          icon: const Icon(Icons.stop, size: 18),
-          label: const Text(
-            'STOP',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1,
-            ),
-          ),
-        ),
+        for (int i = 0; i < children.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 4),
+          children[i],
+        ],
       ],
+    );
+  }
+
+  Widget _actionButton(
+    String label,
+    IconData icon,
+    VoidCallback? onPressed,
+  ) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white.withValues(alpha: 0.5),
+        visualDensity: VisualDensity.compact,
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1,
+        ),
+      ),
     );
   }
 }
