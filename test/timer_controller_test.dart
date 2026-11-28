@@ -95,6 +95,53 @@ void main() {
       controller.dispose();
     });
 
+    test('skipping a break auto-starts the next pomodoro', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 5,
+          autoStartPomodoros: true,
+        ),
+      );
+
+      bool phaseCompletedFired = false;
+      controller.onPhaseCompleted = (phase, durationMinutes) {
+        phaseCompletedFired = true;
+      };
+
+      controller.selectPhase(TimerPhase.shortBreak);
+      controller.start();
+      controller.skipPhase();
+
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.runState, TimerRunState.running);
+      expect(controller.remainingSeconds, 60);
+      expect(controller.completedToday, 0);
+      expect(phaseCompletedFired, isFalse);
+
+      controller.dispose();
+    });
+
+    test('skipping a break stays idle without autoStartPomodoros', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 5,
+          autoStartPomodoros: false,
+        ),
+      );
+
+      controller.selectPhase(TimerPhase.shortBreak);
+      controller.start();
+      controller.skipPhase();
+
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.remainingSeconds, 60);
+
+      controller.dispose();
+    });
+
     test('autoStartBreaks transitions into a running short break', () {
       final controller = TimerController(
         settings: const TimerSettings(

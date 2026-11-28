@@ -160,6 +160,9 @@ class TimerController extends ChangeNotifier {
 
   /// Advances to the next phase without counting a completed pomodoro.
   void skipPhase() {
+    final bool wasRunning = _runState == TimerRunState.running;
+    final bool skippingBreak = _phase != TimerPhase.pomodoro;
+
     _ticker?.cancel();
     _ticker = null;
 
@@ -174,7 +177,14 @@ class TimerController extends ChangeNotifier {
 
     _runState = TimerRunState.idle;
     _resetRemainingForCurrentPhase();
-    notifyListeners();
+
+    if (skippingBreak && _settings.autoStartPomodoros) {
+      start();
+    } else if (!skippingBreak && wasRunning && _settings.autoStartBreaks) {
+      start();
+    } else {
+      notifyListeners();
+    }
   }
 
   /// Jumps directly to [target] phase and resets to idle.
