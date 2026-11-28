@@ -142,6 +142,31 @@ void main() {
       controller.dispose();
     });
 
+    test('empty task queue prevents auto-starting the next phase', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 5,
+          autoStartBreaks: true,
+        ),
+      );
+
+      controller.setHasPendingTasks(false);
+      expect(controller.hasPendingTasks, isFalse);
+
+      controller.start();
+      for (int i = 0; i < 60; i++) {
+        controller.tick();
+      }
+
+      expect(controller.phase, TimerPhase.shortBreak);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.remainingSeconds, 300);
+      expect(controller.completedToday, 1);
+
+      controller.dispose();
+    });
+
     test('autoStartBreaks transitions into a running short break', () {
       final controller = TimerController(
         settings: const TimerSettings(

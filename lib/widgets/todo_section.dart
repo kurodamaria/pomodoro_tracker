@@ -396,16 +396,19 @@ class _TodoSectionState extends State<TodoSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          'FINISH TIME · ${_formatTime(context, finish)}',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
+        if (remainingMinutes > 0) ...<Widget>[
+          Text(
+            'FINISH TIME · ${_formatTime(context, finish)}',
+            style: TextStyle(
+              color:
+                  Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         Wrap(
           spacing: 8,
           children: <Widget>[

@@ -230,4 +230,26 @@ void main() {
     expect(find.text('START'), findsOneWidget);
     expect(find.text('PAUSE'), findsNothing);
   });
+
+  testWidgets('FINISH TIME is hidden while the TODO queue is empty',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+      ),
+    );
+
+    expect(find.textContaining('FINISH TIME'), findsNothing);
+
+    final Finder addButton = find.byIcon(Icons.add);
+    await tester.ensureVisible(addButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Write report');
+    await tester.tap(addButton);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('FINISH TIME'), findsOneWidget);
+  });
 }

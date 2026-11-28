@@ -24,6 +24,20 @@ class TimerController extends ChangeNotifier {
   String? _activeTaskTitle;
   Timer? _ticker;
 
+  bool _hasPendingTasks = true;
+
+  /// Whether there is queued TODO work worth looping into the next phase for.
+  bool get hasPendingTasks => _hasPendingTasks;
+
+  /// Enables/disables queue-aware auto-start. No-op when unchanged.
+  void setHasPendingTasks(bool value) {
+    if (_hasPendingTasks == value) {
+      return;
+    }
+    _hasPendingTasks = value;
+    notifyListeners();
+  }
+
   /// Called when a phase finishes (naturally, early, or via skip).
   void Function(TimerPhase completedPhase, int durationMinutes)?
       onPhaseCompleted;
@@ -178,9 +192,12 @@ class TimerController extends ChangeNotifier {
     _runState = TimerRunState.idle;
     _resetRemainingForCurrentPhase();
 
-    if (skippingBreak && _settings.autoStartPomodoros) {
+    if (skippingBreak && _settings.autoStartPomodoros && _hasPendingTasks) {
       start();
-    } else if (!skippingBreak && wasRunning && _settings.autoStartBreaks) {
+    } else if (!skippingBreak &&
+        wasRunning &&
+        _settings.autoStartBreaks &&
+        _hasPendingTasks) {
       start();
     } else {
       notifyListeners();
@@ -250,7 +267,7 @@ class TimerController extends ChangeNotifier {
 
       _remainingSeconds = durationMinutesFor(_phase) * 60;
       _runState = TimerRunState.idle;
-      if (_settings.autoStartBreaks) {
+      if (_settings.autoStartBreaks && _hasPendingTasks) {
         start();
       } else {
         notifyListeners();
@@ -259,7 +276,7 @@ class TimerController extends ChangeNotifier {
       _phase = TimerPhase.pomodoro;
       _remainingSeconds = durationMinutesFor(_phase) * 60;
       _runState = TimerRunState.idle;
-      if (_settings.autoStartPomodoros) {
+      if (_settings.autoStartPomodoros && _hasPendingTasks) {
         start();
       } else {
         notifyListeners();

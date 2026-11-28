@@ -269,6 +269,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
   void _handlePhaseCompleted(TimerPhase phase, int durationMinutes) {
     final activeTask = _taskController.activeTask;
+    final bool hadActiveTask = activeTask != null;
     _statsController.recordSession(
       phase: phase,
       durationMinutes: durationMinutes,
@@ -279,10 +280,49 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     if (phase == TimerPhase.pomodoro) {
       _taskController.recordCompletedPomodoroOnActiveTask();
     }
+
+    final bool allTasksCompleted =
+        hadActiveTask && _taskController.activeTask == null;
+
+    // Finished the last queued task (or ran with an empty TODO): reset to a
+    // single-shot Pomodoro instead of looping into another phase.
+    if (allTasksCompleted || !hadActiveTask) {
+      _timerController.selectPhase(TimerPhase.pomodoro);
+    }
+
     if (_settingsController.settings.playAlarmSound) {
       _soundService.playAlarm(_settingsController.settings.volume);
-      _showBanner(_phaseAnnouncement(phase));
+      if (allTasksCompleted) {
+        _showCompletionCelebration();
+      } else if (!hadActiveTask) {
+        _showBanner('Timer complete!');
+      } else {
+        _showBanner(_phaseAnnouncement(phase));
+      }
     }
+  }
+
+  void _showCompletionCelebration() {
+    final BuildContext? dialogContext = _navigatorKey.currentContext;
+    if (dialogContext == null || !dialogContext.mounted) {
+      _showBanner('All Tasks Complete!');
+      return;
+    }
+    showDialog<void>(
+      context: dialogContext,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('All Tasks Complete!'),
+        content: const Text(
+          'You finished every task in your TODO list. Take a well-earned break!',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _handleOneMinuteLeft() {
@@ -316,6 +356,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   void _syncActiveTaskTitle() {
     _timerController
         .setActiveTaskTitle(_taskController.activeTask?.title);
+    _timerController.setHasPendingTasks(_taskController.activeTask != null);
   }
 
   void _syncSettings() {
