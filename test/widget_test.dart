@@ -283,6 +283,10 @@ void main() {
 
     expect(find.text('New day starts at'), findsOneWidget);
     expect(find.text('12:00 AM'), findsOneWidget);
+    expect(
+      find.text('Sets when your daily count resets. Past stats regroup to match.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Mini Mode celebration UI renders without overflow',

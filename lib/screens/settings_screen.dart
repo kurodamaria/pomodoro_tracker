@@ -335,6 +335,15 @@ class _ApplicationTab extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 6),
+        // Changing this hour re-buckets previously recorded sessions, so the
+        // retroactive effect is stated rather than left as a surprise.
+        Text(
+          'Sets when your daily count resets. Past stats regroup to match.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
         const SizedBox(height: 24),
         const _SectionTitle('MINI MODE'),
         SwitchListTile(
