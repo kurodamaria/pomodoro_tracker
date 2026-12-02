@@ -91,46 +91,65 @@ class _StatsScreenState extends State<StatsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SegmentedButton<StatsRange>(
-                      segments: <ButtonSegment<StatsRange>>[
-                        for (final StatsRange range in StatsRange.values)
-                          ButtonSegment<StatsRange>(
-                            value: range,
-                            label: Text(range.label),
-                          ),
+                  // The goal counter is always for the current logical day, so
+                  // it is deliberately kept out of the selectable range below.
+                  _KpiCard(
+                    title: "Today's Goal",
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _kpiValue('$todayCount / ${widget.dailyGoal}'),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: widget.dailyGoal == 0
+                              ? 0
+                              : (todayCount / widget.dailyGoal)
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                        ),
                       ],
-                      selected: <StatsRange>{_range},
-                      onSelectionChanged: (Set<StatsRange> selection) =>
-                          setState(() => _range = selection.first),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  // Scoped to the two summary cards underneath it: the trend
+                  // chart is always a rolling 7-day window.
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'SUMMARY FOR',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        for (final StatsRange range in StatsRange.values)
+                          ChoiceChip(
+                            label: Text(range.label),
+                            selected: range == _range,
+                            onSelected: (bool _) =>
+                                setState(() => _range = range),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Expanded(
-                          child: _KpiCard(
-                            title: "Today's Goal",
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                _kpiValue('$todayCount / ${widget.dailyGoal}'),
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: widget.dailyGoal == 0
-                                      ? 0
-                                      : (todayCount / widget.dailyGoal)
-                                          .clamp(0.0, 1.0)
-                                          .toDouble(),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: _KpiCard(
                             title: 'Focus Time',
@@ -152,26 +171,50 @@ class _StatsScreenState extends State<StatsScreen> {
                   const SizedBox(height: 16),
                   _ChartCard(series: series),
                   const SizedBox(height: 16),
-                  Row(
-                    children: <Widget>[
-                      const Text(
+                  // The header stacks below ~420px so the export/clear actions
+                  // can never push the title out of a narrow window.
+                  LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints constraints) {
+                      const Widget title = Text(
                         'Recent Sessions',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
-                      ),
-                      const Spacer(),
-                      OutlinedButton(
-                        onPressed: _exportCsv,
-                        child: const Text('Export CSV'),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: widget.statsController.clearHistory,
-                        child: const Text('Clear'),
-                      ),
-                    ],
+                      );
+                      final Widget actions = Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          OutlinedButton(
+                            onPressed: _exportCsv,
+                            child: const Text('Export CSV'),
+                          ),
+                          TextButton(
+                            onPressed: widget.statsController.clearHistory,
+                            child: const Text('Clear'),
+                          ),
+                        ],
+                      );
+                      if (constraints.maxWidth < 420) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            title,
+                            const SizedBox(height: 8),
+                            actions,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          title,
+                          const Spacer(),
+                          actions,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                   if (records.isEmpty)

@@ -188,6 +188,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Stats range control is scoped to the summary cards',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Stats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('SUMMARY FOR'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('7 Days'), findsOneWidget);
+    expect(find.text('30 Days'), findsOneWidget);
+
+    await tester.tap(find.text('30 Days'));
+    await tester.pumpAndSettle();
+
+    // The trend window never follows the selection, so its caption stays true.
+    expect(find.text('Last 7 Days (Minutes)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Stats screen renders without overflow at a 260px viewport',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(260, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+      ),
+    );
+
+    // Below 480px the app bar nav collapses to icon buttons (main.dart:625).
+    await tester.tap(find.byTooltip('Stats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Today's Goal"), findsOneWidget);
+    expect(find.text('SUMMARY FOR'), findsOneWidget);
+    expect(find.text('Last 7 Days (Minutes)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Mini Mode toggles to MiniTimerView and back',
       (WidgetTester tester) async {
     await tester.pumpWidget(
