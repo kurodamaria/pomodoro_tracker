@@ -167,6 +167,56 @@ void main() {
       controller.dispose();
     });
 
+    test('logicalDayKey honors the day start hour', () {
+      expect(logicalDayKey(DateTime(2026, 12, 2, 3, 30), 4), '2026-12-01');
+      expect(logicalDayKey(DateTime(2026, 12, 2, 4, 0), 4), '2026-12-02');
+      expect(logicalDayKey(DateTime(2026, 12, 2, 0, 30), 0), '2026-12-02');
+    });
+
+    test('resetDailyCycle clears counters and returns to pomodoro', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          longBreakDelay: 2,
+          autoStartBreaks: false,
+          autoStartPomodoros: false,
+        ),
+      );
+
+      controller.start();
+      for (int i = 0; i < 60; i++) {
+        controller.tick();
+      }
+      expect(controller.completedToday, 1);
+      expect(controller.completedInCycle, 1);
+      expect(controller.phase, TimerPhase.shortBreak);
+
+      controller.resetDailyCycle();
+
+      expect(controller.completedToday, 0);
+      expect(controller.completedInCycle, 0);
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.formattedTime, '01 : 00');
+
+      controller.dispose();
+    });
+
+    test('resetDailyCycle leaves an active session running', () {
+      final controller = TimerController(
+        settings: const TimerSettings(pomodoroMinutes: 30),
+      );
+
+      controller.start();
+      controller.resetDailyCycle();
+
+      expect(controller.runState, TimerRunState.running);
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.completedToday, 0);
+
+      controller.dispose();
+    });
+
     test('autoStartBreaks transitions into a running short break', () {
       final controller = TimerController(
         settings: const TimerSettings(

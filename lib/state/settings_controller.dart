@@ -93,6 +93,12 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateDayStartHour(int hour) {
+    _settings = _settings.copyWith(dayStartHour: hour.clamp(0, 23));
+    _persist();
+    notifyListeners();
+  }
+
   /// Restores the factory defaults and re-selects the classic scheme.
   void resetToDefaults() {
     _settings = const TimerSettings();

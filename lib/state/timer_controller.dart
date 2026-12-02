@@ -116,6 +116,18 @@ class TimerController extends ChangeNotifier {
     return now.add(Duration(seconds: seconds));
   }
 
+  /// Clears the per-day counters. While idle the timer also returns to a
+  /// fresh Pomodoro; an active session is never interrupted.
+  void resetDailyCycle() {
+    _completedToday = 0;
+    _completedInCycle = 0;
+    if (_runState == TimerRunState.idle) {
+      _phase = TimerPhase.pomodoro;
+      _resetRemainingForCurrentPhase();
+    }
+    notifyListeners();
+  }
+
   void _resetRemainingForCurrentPhase() {
     _remainingSeconds = durationMinutesFor(_phase) * 60;
   }

@@ -36,6 +36,17 @@ CloseBehavior _closeBehaviorFromName(String? name) {
   return CloseBehavior.ask;
 }
 
+/// The calendar key for the logical day containing [now], given that a new
+/// day only begins at [dayStartHour] (e.g. hour `4` keeps 03:30 on the
+/// previous day's counter).
+String logicalDayKey(DateTime now, int dayStartHour) {
+  final DateTime shifted =
+      now.subtract(Duration(hours: dayStartHour.clamp(0, 23)));
+  return '${shifted.year.toString().padLeft(4, '0')}-'
+      '${shifted.month.toString().padLeft(2, '0')}-'
+      '${shifted.day.toString().padLeft(2, '0')}';
+}
+
 /// A named, immutable timer configuration preset.
 class TimerScheme {
   const TimerScheme({
@@ -123,6 +134,7 @@ class TimerSettings {
     this.themePreference = ThemePreference.system,
     this.miniModeAlwaysOnTop = true,
     this.closeBehavior = CloseBehavior.ask,
+    this.dayStartHour = 0,
   });
 
   final int pomodoroMinutes;
@@ -150,6 +162,9 @@ class TimerSettings {
   /// Desktop behavior when the window is closed.
   final CloseBehavior closeBehavior;
 
+  /// Local hour (0..23) at which a new counting day begins.
+  final int dayStartHour;
+
   TimerSettings copyWith({
     int? pomodoroMinutes,
     int? shortBreakMinutes,
@@ -168,6 +183,7 @@ class TimerSettings {
     ThemePreference? themePreference,
     bool? miniModeAlwaysOnTop,
     CloseBehavior? closeBehavior,
+    int? dayStartHour,
   }) {
     return TimerSettings(
       pomodoroMinutes: pomodoroMinutes ?? this.pomodoroMinutes,
@@ -188,6 +204,7 @@ class TimerSettings {
       themePreference: themePreference ?? this.themePreference,
       miniModeAlwaysOnTop: miniModeAlwaysOnTop ?? this.miniModeAlwaysOnTop,
       closeBehavior: closeBehavior ?? this.closeBehavior,
+      dayStartHour: (dayStartHour ?? this.dayStartHour).clamp(0, 23),
     );
   }
 
@@ -209,6 +226,7 @@ class TimerSettings {
         'themePreference': themePreference.name,
         'miniModeAlwaysOnTop': miniModeAlwaysOnTop,
         'closeBehavior': closeBehavior.name,
+        'dayStartHour': dayStartHour,
       };
 
   factory TimerSettings.fromJson(Map<String, dynamic> json) {
@@ -235,6 +253,8 @@ class TimerSettings {
       miniModeAlwaysOnTop: json['miniModeAlwaysOnTop'] as bool? ?? true,
       closeBehavior:
           _closeBehaviorFromName(json['closeBehavior'] as String?),
+      dayStartHour: ((json['dayStartHour'] as num?)?.toInt() ?? 0)
+          .clamp(0, 23),
     );
   }
 }

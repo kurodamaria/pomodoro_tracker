@@ -252,4 +252,23 @@ void main() {
 
     expect(find.textContaining('FINISH TIME'), findsOneWidget);
   });
+
+  testWidgets('Settings Application tab exposes the day start hour',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(Tab, 'Application'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New day starts at'), findsOneWidget);
+    expect(find.text('12:00 AM'), findsOneWidget);
+  });
 }

@@ -273,6 +273,13 @@ class _ApplicationTab extends StatelessWidget {
   final SettingsController controller;
   final TimerSettings settings;
 
+  /// `0` -> `12:00 AM`, `13` -> `1:00 PM`, and so on.
+  static String _formatHour(int hour24) {
+    final bool isAfternoon = hour24 >= 12;
+    final int hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    return '$hour12:00 ${isAfternoon ? 'PM' : 'AM'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -301,6 +308,30 @@ class _ApplicationTab extends StatelessWidget {
               selected: <ThemePreference>{settings.themePreference},
               onSelectionChanged: (Set<ThemePreference> selection) =>
                   controller.updateThemePreference(selection.first),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const _SectionTitle('DAY'),
+        Row(
+          children: <Widget>[
+            const Text('New day starts at'),
+            const Spacer(),
+            DropdownButton<int>(
+              value: settings.dayStartHour,
+              underline: const SizedBox.shrink(),
+              onChanged: (int? value) {
+                if (value != null) {
+                  controller.updateDayStartHour(value);
+                }
+              },
+              items: List<DropdownMenuItem<int>>.generate(
+                24,
+                (int hour) => DropdownMenuItem<int>(
+                  value: hour,
+                  child: Text(_formatHour(hour)),
+                ),
+              ),
             ),
           ],
         ),

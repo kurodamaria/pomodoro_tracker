@@ -218,6 +218,17 @@ class TaskController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops every finished task, typically once per logical day.
+  void clearCompletedTasks() {
+    final int before = _tasks.length;
+    _tasks.removeWhere((PomodoroTask task) => task.isCompleted);
+    if (_tasks.length == before) {
+      return;
+    }
+    _persist();
+    notifyListeners();
+  }
+
   void moveTaskToBucket(String id, TaskBucket targetBucket) {
     final int index = _indexOf(id);
     if (index == -1) {

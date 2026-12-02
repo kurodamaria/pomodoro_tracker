@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:window_manager/legacy.dart';
 
@@ -40,7 +42,7 @@ class PomodoroTrackerApp extends StatefulWidget {
 }
 
 class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
-    with WindowListener {
+    with WindowListener, WidgetsBindingObserver {
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
   final GlobalKey<NavigatorState> _navigatorKey =
@@ -59,9 +61,13 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   bool _miniPinned = true;
   bool _isCloseDialogOpen = false;
 
+  Timer? _rolloverTicker;
+  String? _lastLogicalDay;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _storage = LocalStorageService();
     _soundService = widget.soundService ?? SoundService();
     _ownsSoundService = widget.soundService == null;
@@ -81,6 +87,10 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _syncActiveTaskTitle();
     _initWindow();
     _hydrateAll();
+    _rolloverTicker = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _checkDayRollover(),
+    );
   }
 
   Future<void> _initWindow() async {
@@ -109,10 +119,51 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _taskController.syncSettings(_settingsController.settings);
     _timerController.setActiveTaskTitle(_taskController.activeTask?.title);
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
+    _lastLogicalDay = await _storage.loadLastLogicalDay();
+    await _checkDayRollover();
+  }
+
+  /// Rolls counters over once the logical day changes, never interrupting an
+  /// active session (that is retried on the next tick or app resume).
+  Future<void> _checkDayRollover({DateTime? now}) async {
+    if (!mounted) {
+      return;
+    }
+    final String currentKey = logicalDayKey(
+      now ?? DateTime.now(),
+      _settingsController.settings.dayStartHour,
+    );
+    final String? previousKey = _lastLogicalDay;
+    if (previousKey == null) {
+      _lastLogicalDay = currentKey;
+      await _storage.saveLastLogicalDay(currentKey);
+      return;
+    }
+    if (previousKey == currentKey) {
+      return;
+    }
+    if (_timerController.runState != TimerRunState.idle) {
+      return;
+    }
+    _timerController.resetDailyCycle();
+    if (_settingsController.settings.clearDoneDaily) {
+      _taskController.clearCompletedTasks();
+    }
+    _lastLogicalDay = currentKey;
+    await _storage.saveLastLogicalDay(currentKey);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkDayRollover();
+    }
   }
 
   @override
   void dispose() {
+    _rolloverTicker?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _timerController.removeListener(_updateWindowTitle);
     _settingsController.removeListener(_syncSettings);
     _taskController.removeListener(_syncActiveTaskTitle);

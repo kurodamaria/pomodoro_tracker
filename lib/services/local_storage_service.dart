@@ -15,6 +15,7 @@ class LocalStorageService {
   static const String settingsKey = 'pomodoro_settings_v1';
   static const String tasksKey = 'pomodoro_tasks_v1';
   static const String statsKey = 'pomodoro_stats_v1';
+  static const String lastLogicalDayKey = 'pomodoro_last_logical_day_v1';
 
   Future<TimerSettings?> loadSettings() async {
     try {
@@ -36,6 +37,25 @@ class LocalStorageService {
   Future<void> saveSettings(TimerSettings settings) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(settingsKey, jsonEncode(settings.toJson()));
+  }
+
+  /// The logical day key (`yyyy-MM-dd`) the app last rolled its counters on.
+  Future<String?> loadLastLogicalDay() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      return prefs.getString(lastLogicalDayKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveLastLogicalDay(String dayKey) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(lastLogicalDayKey, dayKey);
+    } catch (_) {
+      // Ignore persistence failures.
+    }
   }
 
   Future<List<PomodoroTask>> loadTasks() async {
