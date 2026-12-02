@@ -12,12 +12,16 @@ class MiniTimerView extends StatelessWidget {
     required this.isPinned,
     required this.onTogglePin,
     required this.onExpand,
+    this.showCelebration = false,
+    this.onDismissCelebration,
   });
 
   final TimerController controller;
   final bool isPinned;
   final VoidCallback onTogglePin;
   final VoidCallback onExpand;
+  final bool showCelebration;
+  final VoidCallback? onDismissCelebration;
 
   Color _phaseColor(TimerPhase phase) {
     switch (phase) {
@@ -92,7 +96,7 @@ class MiniTimerView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Expanded(
+                  Flexible(
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -139,6 +143,12 @@ class MiniTimerView extends StatelessWidget {
   }
 
   Widget _buildControls() {
+    if (showCelebration) {
+      return _CelebrationControls(
+        onDismiss: onDismissCelebration!,
+      ).build();
+    }
+
     final bool isBreak = controller.phase != TimerPhase.pomodoro;
 
     if (isBreak) {
@@ -215,6 +225,59 @@ class MiniTimerView extends StatelessWidget {
           letterSpacing: 1,
         ),
       ),
+    );
+  }
+}
+
+class _CelebrationControls {
+  const _CelebrationControls({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  Widget build() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.check_circle_outline,
+                size: 16,
+                color: Colors.white,
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'All tasks complete!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 2),
+              OutlinedButton(
+                onPressed: null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white, width: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                child: const Text(
+                  'OK',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

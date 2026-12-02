@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pomodoro_tracker/main.dart';
+import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
+import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
 import 'package:pomodoro_tracker/widgets/todo_section.dart';
@@ -270,5 +272,58 @@ void main() {
 
     expect(find.text('New day starts at'), findsOneWidget);
     expect(find.text('12:00 AM'), findsOneWidget);
+  });
+
+  testWidgets('Mini Mode celebration UI renders without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(300, 180);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            return ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: 280,
+                maxWidth: 280,
+                minHeight: 160,
+                maxHeight: 160,
+              ),
+              child: MiniTimerView(
+                controller: TimerController(
+                  settings: TimerSettings(
+                    pomodoroMinutes: 25,
+                    shortBreakMinutes: 5,
+                    longBreakMinutes: 15,
+                    dailyGoal: 8,
+                    clearDoneDaily: true,
+                    playAlarmSound: true,
+                    notifyOneMinuteLeft: false,
+                    playTickingSound: false,
+                  ),
+                ),
+                isPinned: true,
+                onTogglePin: () {},
+                onExpand: () {},
+                showCelebration: true,
+                onDismissCelebration: () {},
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    // Verify celebration UI elements are present
+    expect(find.text('All tasks complete!'), findsOneWidget);
+    expect(find.text('OK'), findsOneWidget);
+
+    // Verify OK button is tappable
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
   });
 }

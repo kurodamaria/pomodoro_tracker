@@ -59,6 +59,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   bool _ownsSoundService = false;
   bool _isMiniMode = false;
   bool _miniPinned = true;
+  bool _miniCelebration = false;
   bool _isCloseDialogOpen = false;
 
   Timer? _rolloverTicker;
@@ -179,7 +180,10 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
   void _toggleMiniMode() {
     final bool entering = !_isMiniMode;
-    setState(() => _isMiniMode = entering);
+    setState(() {
+      _isMiniMode = entering;
+      _miniCelebration = false;
+    });
     if (entering) {
       _windowService.enterMiniMode(alwaysOnTop: _miniPinned);
     } else {
@@ -343,7 +347,9 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
     if (_settingsController.settings.playAlarmSound) {
       _soundService.playAlarm(_settingsController.settings.volume);
-      if (allTasksCompleted) {
+      if (allTasksCompleted && _isMiniMode) {
+        setState(() => _miniCelebration = true);
+      } else if (allTasksCompleted) {
         _showCompletionCelebration();
       } else if (!hadActiveTask) {
         _showBanner('Timer complete!');
@@ -445,6 +451,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
                   isPinned: _miniPinned,
                   onTogglePin: _toggleMiniPin,
                   onExpand: _toggleMiniMode,
+                  showCelebration: _miniCelebration,
+                  onDismissCelebration: () => setState(() => _miniCelebration = false),
                 )
               : AppShell(
                   settingsController: _settingsController,
