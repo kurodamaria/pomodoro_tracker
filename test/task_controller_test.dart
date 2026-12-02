@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pomodoro_tracker/models/task_models.dart';
+import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/state/task_controller.dart';
 
 void main() {
@@ -89,6 +90,103 @@ void main() {
 
       controller.setCategoryFilter(null);
       expect(controller.todayTasks.length, 2);
+    });
+
+    test('activeTask is the first uncompleted task in the today bucket', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Later', bucket: TaskBucket.later);
+      controller.addTask(title: 'Second today');
+      controller.addTask(title: 'First today');
+
+      expect(controller.activeTask?.title, 'First today');
+
+      controller.toggleComplete(controller.activeTask!.id);
+      expect(controller.activeTask?.title, 'Second today');
+
+      controller.toggleComplete(controller.activeTask!.id);
+      expect(controller.activeTask?.title, isNull);
+    });
+
+    test('remainingMinutesToday counts only unfinished today work', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Queued', estimatedPomodoros: 2);
+      controller.addTask(title: 'Tomorrow plan', bucket: TaskBucket.tomorrow,
+          estimatedPomodoros: 4);
+
+      expect(controller.remainingMinutesToday(25), 50);
+
+      controller.addTask(title: 'Finished', estimatedPomodoros: 3);
+      controller.toggleComplete(controller.todayTasks.first.id);
+      expect(controller.remainingMinutesToday(25), 50);
+    });
+    test('remainingMinutesToday clamps a task finished past its estimate', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Overdone', estimatedPomodoros: 1);
+
+      controller.recordCompletedPomodoroOnActiveTask();
+      controller.recordCompletedPomodoroOnActiveTask();
+
+      expect(controller.activeTask, isNull);
+      expect(controller.remainingMinutesToday(25), 0);
+    });
+
+    test('clearCompletedTasks drops finished tasks in every bucket', () {
+      final controller = TaskController();
+      // Reveal completed tasks so their removal is observable at all.
+      controller.syncSettings(
+        const TimerSettings(removeCompletedFromTodo: false),
+      );
+
+      controller.addTask(title: 'Done today');
+      final String todayId = controller.todayTasks.single.id;
+      controller.toggleComplete(todayId);
+      expect(controller.todayTasks.single.isCompleted, isTrue);
+
+      controller.addTask(title: 'Done elsewhere', bucket: TaskBucket.week);
+      final String weekId = controller.tasksForBucket(TaskBucket.week).single.id;
+      controller.toggleComplete(weekId);
+
+      controller.clearCompletedTasks();
+
+      expect(controller.todayTasks, isEmpty);
+      // The Week copy can never be listed again: no view renders a completed
+      // task, and its id is gone from the backing list.
+      controller.moveTaskToBucket(weekId, TaskBucket.today);
+      expect(controller.todayTasks, isEmpty);
+    });
+
+    test('updateTask keeps identity and progress, edits text and category', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Draft', estimatedPomodoros: 3);
+      final PomodoroTask created = controller.todayTasks.single;
+      controller.recordCompletedPomodoroOnActiveTask();
+
+      controller.updateTask(created.id, title: '  Final  ',
+          category: TaskCategory.work);
+
+      final PomodoroTask updated = controller.todayTasks.single;
+      expect(updated.id, created.id);
+      expect(updated.title, 'Final');
+      expect(updated.category, TaskCategory.work);
+      expect(updated.estimatedPomodoros, 3);
+      expect(updated.completedPomodoros, 1);
+
+      controller.updateTask(created.id, title: '   ',
+          category: TaskCategory.personal);
+      expect(controller.todayTasks.single.title, 'Final');
+    });
+
+    test('moving a task out of Today hands activeTask to the next one', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Keep');
+      controller.addTask(title: 'Shelve');
+      final PomodoroTask shelved = controller.todayTasks.first;
+
+      controller.moveTaskToBucket(shelved.id, TaskBucket.inbox);
+      expect(controller.activeTask?.title, 'Keep');
+
+      controller.moveTaskToBucket(shelved.id, TaskBucket.today);
+      expect(controller.activeTask?.title, 'Shelve');
     });
 
     test('estimatedFinishTimesToday accumulates in queue order', () {

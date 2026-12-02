@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pomodoro_tracker/main.dart';
+import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
 import 'package:pomodoro_tracker/services/tray_service.dart';
+import 'package:pomodoro_tracker/state/task_controller.dart';
 import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
+import 'package:pomodoro_tracker/widgets/scheduler_dialog.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
 import 'package:pomodoro_tracker/widgets/todo_section.dart';
 
@@ -287,6 +290,40 @@ void main() {
       find.text('Sets when your daily count resets. Past stats regroup to match.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('SchedulerDialog files a task in a bucket and moves it back',
+      (WidgetTester tester) async {
+    final TaskController tasks = TaskController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SchedulerDialog(taskController: tasks)),
+    ));
+
+    expect(find.text('Inbox'), findsOneWidget);
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
+    expect(find.text('Later'), findsOneWidget);
+
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.text('The list is empty'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Scheduled item');
+    await tester.tap(find.byTooltip('Add task'));
+    await tester.pumpAndSettle();
+
+    expect(tasks.tasksForBucket(TaskBucket.week).single.title,
+        'Scheduled item');
+    expect(find.text('Scheduled item'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Move to Today'));
+    await tester.pumpAndSettle();
+
+    expect(tasks.tasksForBucket(TaskBucket.week), isEmpty);
+    expect(tasks.activeTask?.title, 'Scheduled item');
+
+    tasks.dispose();
   });
 
   testWidgets('Mini Mode celebration UI renders without overflow',
