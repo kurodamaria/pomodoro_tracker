@@ -11,6 +11,7 @@ import 'screens/stats_screen.dart';
 import 'services/desktop_window_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/sound_service.dart';
+import 'services/tray_service.dart';
 import 'state/settings_controller.dart';
 import 'state/stats_controller.dart';
 import 'state/task_controller.dart';
@@ -28,7 +29,12 @@ void main() {
 
 /// Root application widget owning all local controllers and themes.
 class PomodoroTrackerApp extends StatefulWidget {
-  const PomodoroTrackerApp({super.key, this.soundService, this.windowService});
+  const PomodoroTrackerApp({
+    super.key,
+    this.soundService,
+    this.windowService,
+    this.trayService,
+  });
 
   /// Optional injected sound service, primarily for tests that must avoid the
   /// platform audio channel. When null, the app creates and owns its own.
@@ -36,6 +42,9 @@ class PomodoroTrackerApp extends StatefulWidget {
 
   /// Optional injected desktop window service (tests pass `enabled: false`).
   final DesktopWindowService? windowService;
+
+  /// Optional injected tray service (tests pass `enabled: false`).
+  final TrayService? trayService;
 
   @override
   State<PomodoroTrackerApp> createState() => _PomodoroTrackerAppState();
@@ -62,6 +71,9 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   bool _miniCelebration = false;
   bool _isCloseDialogOpen = false;
 
+  late final TrayService _trayService;
+  bool _ownsTrayService = false;
+
   Timer? _rolloverTicker;
   String? _lastLogicalDay;
 
@@ -77,6 +89,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _timerController = TimerController(settings: _settingsController.settings);
     _taskController = TaskController(storage: _storage);
     _statsController = StatsController(storage: _storage);
+    _trayService = widget.trayService ?? TrayService();
+    _ownsTrayService = widget.trayService == null;
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
     _taskController.syncSettings(_settingsController.settings);
     _timerController.onPhaseCompleted = _handlePhaseCompleted;
@@ -86,12 +100,41 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _taskController.addListener(_syncActiveTaskTitle);
     _settingsController.addListener(_syncSettings);
     _syncActiveTaskTitle();
+    _initTray();
     _initWindow();
     _hydrateAll();
     _rolloverTicker = Timer.periodic(
       const Duration(minutes: 1),
       (_) => _checkDayRollover(),
     );
+  }
+
+  Future<void> _initTray() async {
+    _trayService.initialize(
+      onShowWindow: _windowService.showFromTray,
+      onToggleStartPause: _handleTrayToggleStartPause,
+      onStop: _timerController.stop,
+      onSkip: _timerController.skipPhase,
+      onQuit: _handleTrayQuit,
+    );
+  }
+
+  void _handleTrayToggleStartPause() {
+    final TimerRunState runState = _timerController.runState;
+    final TimerPhase phase = _timerController.phase;
+
+    if (runState == TimerRunState.running && phase == TimerPhase.pomodoro) {
+      _timerController.pause();
+    } else if (runState == TimerRunState.paused) {
+      _timerController.resume();
+    } else if (runState == TimerRunState.idle) {
+      _timerController.start();
+    }
+  }
+
+  Future<void> _handleTrayQuit() async {
+    await _windowService.showFromTray();
+    await _maybeQuit();
   }
 
   Future<void> _initWindow() async {
@@ -107,6 +150,11 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
         ? '${timer.formattedTime.replaceAll(' ', '')} · Pomodoro Tracker'
         : 'Pomodoro Tracker';
     _windowService.setTitle(title);
+    _trayService.updateState(
+      tooltip: title,
+      runState: timer.runState,
+      phase: timer.phase,
+    );
   }
 
   Future<void> _hydrateAll() async {
@@ -170,6 +218,9 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _taskController.removeListener(_syncActiveTaskTitle);
     if (_ownsSoundService) {
       _soundService.dispose();
+    }
+    if (_ownsTrayService) {
+      _trayService.dispose();
     }
     _statsController.dispose();
     _settingsController.dispose();

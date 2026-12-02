@@ -8,6 +8,7 @@ import 'package:pomodoro_tracker/main.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
+import 'package:pomodoro_tracker/services/tray_service.dart';
 import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
@@ -24,6 +25,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -50,6 +52,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -80,6 +83,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -121,6 +125,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -144,6 +149,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -169,6 +175,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
     await tester.pumpAndSettle();
@@ -184,6 +191,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -208,6 +216,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -239,6 +248,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
@@ -261,6 +271,7 @@ void main() {
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
       ),
     );
 
