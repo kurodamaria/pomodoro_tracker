@@ -52,36 +52,6 @@ void main() {
       expect(controller.focusMinutesOnDate(DateTime(2026, 3, 10)), 50);
     });
 
-    test('dailyPomodorosSeries returns days entries oldest-first', () {
-      final controller = StatsController();
-      final DateTime now = DateTime(2026, 3, 10, 12);
-
-      controller.recordSession(
-        phase: TimerPhase.pomodoro,
-        durationMinutes: 25,
-        completedAt: DateTime(2026, 3, 10, 8),
-      );
-      controller.recordSession(
-        phase: TimerPhase.pomodoro,
-        durationMinutes: 25,
-        completedAt: DateTime(2026, 3, 10, 9),
-      );
-      controller.recordSession(
-        phase: TimerPhase.pomodoro,
-        durationMinutes: 25,
-        completedAt: DateTime(2026, 3, 8, 9),
-      );
-
-      final List<MapEntry<DateTime, int>> series =
-          controller.dailyPomodorosSeries(7, now: now);
-
-      expect(series.length, 7);
-      expect(series.first.key, DateTime(2026, 3, 4));
-      expect(series.last.key, DateTime(2026, 3, 10));
-      expect(series.last.value, 2);
-      expect(series[4].value, 1);
-    });
-
     test('toCsv escapes double quotes in task titles', () {
       final controller = StatsController();
       controller.recordSession(
@@ -189,8 +159,8 @@ void main() {
         completedAt: DateTime(2026, 3, 10, 1, 30),
       );
 
-      final List<MapEntry<DateTime, int>> series =
-          controller.dailyPomodorosSeries(3, now: DateTime(2026, 3, 10, 3));
+      final List<MapEntry<DateTime, int>> series = controller
+          .dailyFocusMinutesSeries(3, now: DateTime(2026, 3, 10, 3));
 
       // At 03:00 on March 10 the current logical day is still March 9, so the
       // newest bar is March 9 and it owns the 01:30 session.
@@ -198,7 +168,7 @@ void main() {
       expect(series.first.key, DateTime(2026, 3, 7));
       expect(series[1].key, DateTime(2026, 3, 8));
       expect(series[2].key, DateTime(2026, 3, 9));
-      expect(series[2].value, 1);
+      expect(series[2].value, 25);
     });
 
     test('syncSettings rebuckets existing records and notifies listeners', () {

@@ -114,20 +114,6 @@ class StatsController extends ChangeNotifier {
             sum + r.durationMinutes);
   }
 
-  /// A per-day pomodoro count series, oldest first, spanning [days] days.
-  List<MapEntry<DateTime, int>> dailyPomodorosSeries(
-    int days, {
-    DateTime? now,
-  }) {
-    return <MapEntry<DateTime, int>>[
-      for (final DateTime date in _recentLogicalDates(days, now))
-        MapEntry<DateTime, int>(
-          date,
-          _pomodorosOnKey(_keyForDate(date)).length,
-        ),
-    ];
-  }
-
   /// Focus minutes from pomodoro sessions in the last [days] logical days
   /// (today inclusive). Ordered oldest-to-newest.
   List<MapEntry<DateTime, int>> dailyFocusMinutesSeries(
@@ -141,26 +127,6 @@ class StatsController extends ChangeNotifier {
           _focusMinutes(_pomodorosOnKey(_keyForDate(date))),
         ),
     ];
-  }
-
-  /// Pomodoro counts grouped by [TaskCategory] over the last [days] days.
-  Map<TaskCategory, int> categoryBreakdown(int days, {DateTime? now}) {
-    final Set<String> keys = _dayKeys(days, now);
-    final Map<TaskCategory, int> result = <TaskCategory, int>{};
-    for (final PomodoroSessionRecord record in _records) {
-      if (record.phase != TimerPhase.pomodoro) {
-        continue;
-      }
-      if (record.category == null) {
-        continue;
-      }
-      if (!keys.contains(_keyForTimestamp(record.completedAt))) {
-        continue;
-      }
-      final TaskCategory category = record.category!;
-      result[category] = (result[category] ?? 0) + 1;
-    }
-    return result;
   }
 
   /// Serialises all records as CSV with quote-escaped task titles.
