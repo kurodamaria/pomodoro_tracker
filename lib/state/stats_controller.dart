@@ -121,6 +121,22 @@ class StatsController extends ChangeNotifier {
     ];
   }
 
+  /// Focus minutes from pomodoro sessions in the last [days] local days (today inclusive).
+  /// Ordered oldest-to-newest.
+  List<MapEntry<DateTime, int>> dailyFocusMinutesSeries(
+    int days, {
+    DateTime? now,
+  }) {
+    final DateTime base = now ?? DateTime.now();
+    return <MapEntry<DateTime, int>>[
+      for (int i = days - 1; i >= 0; i--)
+        MapEntry<DateTime, int>(
+          DateTime(base.year, base.month, base.day - i),
+          focusMinutesOnDate(DateTime(base.year, base.month, base.day - i)),
+        ),
+    ];
+  }
+
   /// Pomodoro counts grouped by [TaskCategory] over the last [days] days.
   Map<TaskCategory, int> categoryBreakdown(int days, {DateTime? now}) {
     final Set<String> keys = _dayKeys(days, now);

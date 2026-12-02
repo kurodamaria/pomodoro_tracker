@@ -79,7 +79,7 @@ class _StatsScreenState extends State<StatsScreen> {
         final int pomodoros =
             widget.statsController.pomodorosInLastDays(_range.days);
         final List<MapEntry<DateTime, int>> series =
-            widget.statsController.dailyPomodorosSeries(7);
+            widget.statsController.dailyFocusMinutesSeries(7, now: now);
         final List<PomodoroSessionRecord> records =
             widget.statsController.recentRecords;
 
@@ -269,7 +269,7 @@ class _ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int maxCount = series.fold<int>(
+    final int maxMinutes = series.fold<int>(
       0,
       (int max, MapEntry<DateTime, int> entry) =>
           entry.value > max ? entry.value : max,
@@ -283,7 +283,7 @@ class _ChartCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             const Text(
-              'Last 7 Days',
+              'Last 7 Days (Minutes)',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
@@ -298,7 +298,7 @@ class _ChartCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: <Widget>[
                           Text(
-                            '${entry.value}',
+                            '${entry.value}m',
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -306,9 +306,9 @@ class _ChartCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Container(
-                            height: entry.value == 0 || maxCount == 0
+                            height: entry.value == 0 || maxMinutes == 0
                                 ? 0
-                                : ((entry.value / maxCount) * 72)
+                                : ((entry.value / maxMinutes) * 72)
                                     .clamp(4.0, 72.0)
                                     .toDouble(),
                             margin: const EdgeInsets.symmetric(horizontal: 6),

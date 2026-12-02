@@ -112,5 +112,50 @@ void main() {
       controller.clearHistory();
       expect(controller.recentRecords, isEmpty);
     });
+
+    test('dailyFocusMinutesSeries returns days entries oldest-first', () {
+      final controller = StatsController();
+      final DateTime now = DateTime(2026, 3, 10, 12);
+
+      // Day 1 (March 8): 25 min + 50 min pomodoros = 75 minutes
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 8, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 50,
+        completedAt: DateTime(2026, 3, 8, 9),
+      );
+      // Day 1 also has a short break (5 min) that should be excluded
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        completedAt: DateTime(2026, 3, 8, 10),
+      );
+
+      // Day 2 (March 9): no pomodoros = 0 minutes
+      // (no records for this day)
+
+      // Day 3 (March 10): 30 min pomodoro
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 30,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+
+      final List<MapEntry<DateTime, int>> series =
+          controller.dailyFocusMinutesSeries(3, now: now);
+
+      // Verify 3 entries, oldest first
+      expect(series.length, 3);
+      expect(series.first.key, DateTime(2026, 3, 8));
+      expect(series.first.value, 75); // 25 + 50 minutes
+      expect(series[1].key, DateTime(2026, 3, 9));
+      expect(series[1].value, 0); // No pomodoros
+      expect(series[2].key, DateTime(2026, 3, 10));
+      expect(series[2].value, 30); // 30 minutes
+    });
   });
 }
