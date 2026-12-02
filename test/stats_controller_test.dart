@@ -158,4 +158,68 @@ void main() {
       expect(series[2].value, 30); // 30 minutes
     });
   });
+
+  group('StatsController logical day start', () {
+    test('pomodorosOnDate honours the day start hour after midnight', () {
+      final controller = StatsController(dayStartHour: 4);
+      // 01:30 belongs to the previous logical day when a day starts at 04:00.
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 1, 30),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+
+      // 02:00 is still part of March 9; 09:00 is March 10.
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 10, 2)), 1);
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 10, 9)), 1);
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 9, 12)), 1);
+      expect(controller.focusMinutesOnDate(DateTime(2026, 3, 9, 12)), 25);
+    });
+
+    test('daily series label the logical day, not the calendar midnight', () {
+      final controller = StatsController(dayStartHour: 4);
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 1, 30),
+      );
+
+      final List<MapEntry<DateTime, int>> series =
+          controller.dailyPomodorosSeries(3, now: DateTime(2026, 3, 10, 3));
+
+      // At 03:00 on March 10 the current logical day is still March 9, so the
+      // newest bar is March 9 and it owns the 01:30 session.
+      expect(series.length, 3);
+      expect(series.first.key, DateTime(2026, 3, 7));
+      expect(series[1].key, DateTime(2026, 3, 8));
+      expect(series[2].key, DateTime(2026, 3, 9));
+      expect(series[2].value, 1);
+    });
+
+    test('syncSettings rebuckets existing records and notifies listeners', () {
+      final controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 1, 30),
+      );
+
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 10, 2)), 1);
+
+      int notifications = 0;
+      controller.addListener(() => notifications++);
+      controller.syncSettings(const TimerSettings(dayStartHour: 4));
+
+      expect(notifications, 1);
+      // Before the sync the calendar day owned it, afterwards the session
+      // belongs to March 9 and March 10 no longer counts it.
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 10, 5)), 0);
+      expect(controller.pomodorosOnDate(DateTime(2026, 3, 9, 12)), 1);
+    });
+  });
 }

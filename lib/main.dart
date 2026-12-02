@@ -93,6 +93,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _ownsTrayService = widget.trayService == null;
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
     _taskController.syncSettings(_settingsController.settings);
+    _statsController.syncSettings(_settingsController.settings);
     _timerController.onPhaseCompleted = _handlePhaseCompleted;
     _timerController.onOneMinuteLeft = _handleOneMinuteLeft;
     _timerController.onTickSecond = _handleTickSecond;
@@ -166,6 +167,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     }
     _timerController.updateSettings(_settingsController.settings);
     _taskController.syncSettings(_settingsController.settings);
+    _statsController.syncSettings(_settingsController.settings);
     _timerController.setActiveTaskTitle(_taskController.activeTask?.title);
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
     _lastLogicalDay = await _storage.loadLastLogicalDay();
@@ -470,6 +472,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   void _syncSettings() {
     _timerController.updateSettings(_settingsController.settings);
     _taskController.syncSettings(_settingsController.settings);
+    _statsController.syncSettings(_settingsController.settings);
   }
 
   ThemeMode get _themeMode {
