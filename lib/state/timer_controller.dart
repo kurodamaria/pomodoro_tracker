@@ -118,9 +118,21 @@ class TimerController extends ChangeNotifier {
 
   /// Clears the per-day counters. While idle the timer also returns to a
   /// fresh Pomodoro; an active session is never interrupted.
-  void resetDailyCycle() {
-    _completedToday = 0;
-    _completedInCycle = 0;
+  /// Rolls the daily counters when a new logical day begins.
+  ///
+  /// [completedToday] seeds the new day's count, used when the session that
+  /// crossed the day boundary is itself the first pomodoro of that day.
+  /// Pass a null [completedInCycle] to preserve long-break progress, which is
+  /// the right behaviour when the boundary was crossed mid-streak: the break
+  /// was earned by uninterrupted work, not by a calendar date.
+  void resetDailyCycle({
+    int completedToday = 0,
+    int? completedInCycle = 0,
+  }) {
+    _completedToday = completedToday;
+    if (completedInCycle != null) {
+      _completedInCycle = completedInCycle;
+    }
     if (_runState == TimerRunState.idle) {
       _phase = TimerPhase.pomodoro;
       _resetRemainingForCurrentPhase();

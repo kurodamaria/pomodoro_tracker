@@ -202,6 +202,41 @@ void main() {
       controller.dispose();
     });
 
+    test('resetDailyCycle can seed a new day and preserve cycle progress', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          longBreakDelay: 4,
+          autoStartBreaks: false,
+          autoStartPomodoros: false,
+        ),
+      );
+
+      // Two completed pomodoros, each followed by its short break.
+      for (int round = 0; round < 2; round++) {
+        controller.start();
+        for (int i = 0; i < 60; i++) {
+          controller.tick();
+        }
+        controller.start();
+        for (int i = 0; i < 60; i++) {
+          controller.tick();
+        }
+      }
+      expect(controller.completedToday, 2);
+      expect(controller.completedInCycle, 2);
+
+      controller.resetDailyCycle(completedToday: 1, completedInCycle: null);
+
+      // The session that crossed the day boundary is the new day's first
+      // pomodoro, while long-break progress belongs to the same streak.
+      expect(controller.completedToday, 1);
+      expect(controller.completedInCycle, 2);
+
+      controller.dispose();
+    });
+
     test('resetDailyCycle leaves an active session running', () {
       final controller = TimerController(
         settings: const TimerSettings(pomodoroMinutes: 30),

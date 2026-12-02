@@ -388,6 +388,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     if (phase == TimerPhase.pomodoro) {
       _taskController.recordCompletedPomodoroOnActiveTask();
     }
+    _rollLogicalDayAtBoundary(phase);
 
     final bool allTasksCompleted =
         hadActiveTask && _taskController.activeTask == null;
@@ -410,6 +411,36 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
         _showBanner(_phaseAnnouncement(phase));
       }
     }
+  }
+
+  /// Rolls the daily counters when a session ended on a new logical day.
+  ///
+  /// `_checkDayRollover` waits for an idle timer, but an auto-start chain
+  /// never exposes an idle state to its observers, so a session that crosses
+  /// the configured day start would otherwise keep yesterday's counters for
+  /// the rest of the streak. The phase boundary is the one moment that is
+  /// always safe to roll on.
+  void _rollLogicalDayAtBoundary(TimerPhase completedPhase) {
+    final String? previousKey = _lastLogicalDay;
+    if (previousKey == null) {
+      return;
+    }
+    final String currentKey = logicalDayKey(
+      DateTime.now(),
+      _settingsController.settings.dayStartHour,
+    );
+    if (currentKey == previousKey) {
+      return;
+    }
+    _timerController.resetDailyCycle(
+      completedToday: completedPhase == TimerPhase.pomodoro ? 1 : 0,
+      completedInCycle: null,
+    );
+    if (_settingsController.settings.clearDoneDaily) {
+      _taskController.clearCompletedTasks();
+    }
+    _lastLogicalDay = currentKey;
+    unawaited(_storage.saveLastLogicalDay(currentKey));
   }
 
   void _showCompletionCelebration() {
