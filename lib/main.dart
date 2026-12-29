@@ -533,6 +533,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
           home: _isMiniMode
               ? MiniTimerView(
                   controller: _timerController,
+                  taskController: _taskController,
                   isPinned: _miniPinned,
                   onTogglePin: _toggleMiniPin,
                   onExpand: _toggleMiniMode,

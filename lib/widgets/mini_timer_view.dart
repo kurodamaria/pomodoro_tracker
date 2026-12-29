@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/task_models.dart';
 import '../models/timer_models.dart';
+import '../state/task_controller.dart';
 import '../state/timer_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -14,9 +16,14 @@ class MiniTimerView extends StatelessWidget {
     required this.onExpand,
     this.showCelebration = false,
     this.onDismissCelebration,
+    this.taskController,
   });
 
   final TimerController controller;
+
+  /// Optional task source for the active-task progress line. Kept optional
+  /// so standalone [MiniTimerView] usages remain backwards-compatible.
+  final TaskController? taskController;
   final bool isPinned;
   final VoidCallback onTogglePin;
   final VoidCallback onExpand;
@@ -48,10 +55,33 @@ class MiniTimerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge(<Listenable>[
+        controller,
+        ?taskController,
+      ]),
       builder: (BuildContext context, Widget? _) {
         final TimerPhase phase = controller.phase;
         final String? taskTitle = controller.activeTaskTitle;
+        final PomodoroTask? activeTask = taskController?.activeTask;
+        final int remaining = activeTask == null
+            ? 0
+            : (activeTask.estimatedPomodoros - activeTask.completedPomodoros)
+                .clamp(0, 999);
+        String? formattedFinish;
+        if (activeTask != null) {
+          final DateTime? finishTime = taskController!
+              .estimatedFinishTimesToday(
+                pomodoroMinutes: controller.settings.pomodoroMinutes,
+              )[activeTask.id];
+          if (finishTime != null) {
+            formattedFinish = MaterialLocalizations.of(context)
+                .formatTimeOfDay(
+                  TimeOfDay.fromDateTime(finishTime),
+                  alwaysUse24HourFormat:
+                      MediaQuery.of(context).alwaysUse24HourFormat,
+                );
+          }
+        }
         return Material(
           color: _phaseColor(phase),
           child: SafeArea(
@@ -117,7 +147,42 @@ class MiniTimerView extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            if (taskTitle != null && taskTitle.isNotEmpty)
+                            if (activeTask != null)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 260,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Flexible(
+                                      child: Text(
+                                        activeTask.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      ' · $remaining left'
+                                      '${formattedFinish != null ? ' · $formattedFinish' : ''}',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else if (taskTitle != null && taskTitle.isNotEmpty)
                               ConstrainedBox(
                                 constraints: const BoxConstraints(
                                   maxWidth: 260,

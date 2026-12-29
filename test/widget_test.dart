@@ -460,4 +460,41 @@ void main() {
 
     controller.dispose();
   });
+
+  testWidgets('MiniTimerView shows remaining pomodoros and finish time at 280x128',
+      (WidgetTester tester) async {
+    // 280x160 outer Windows window minus the 32px title bar.
+    tester.view.physicalSize = const Size(280, 128);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final TimerController controller = TimerController()..start();
+    final TaskController taskController = TaskController()
+      ..addTask(title: '工作', estimatedPomodoros: 4)
+      ..recordCompletedPomodoroOnActiveTask();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MiniTimerView(
+          controller: controller,
+          taskController: taskController,
+          isPinned: true,
+          onTogglePin: () {},
+          onExpand: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('工作'), findsOneWidget);
+    expect(find.textContaining('3 left'), findsOneWidget);
+    // Formatted finish time (12h "h:mm AM/PM" or 24h "HH:mm"); the timer's
+    // '25 : 00' has spaced colons so it cannot match this pattern.
+    expect(find.textContaining(RegExp(r'\d{1,2}:\d{2}')), findsOneWidget);
+
+    // No RenderFlex overflow exceptions.
+    expect(tester.takeException(), isNull);
+
+    controller.dispose();
+    taskController.dispose();
+  });
 }
