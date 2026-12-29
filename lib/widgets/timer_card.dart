@@ -42,20 +42,53 @@ class TimerCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           ),
           padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _buildTopBar(context),
-              const SizedBox(height: 24),
-              _buildBody(context),
-              const SizedBox(height: 24),
-              _buildControls(context),
-              if (controller.runState == TimerRunState.running ||
-                  controller.runState == TimerRunState.paused) ...<Widget>[
-                const SizedBox(height: 20),
-                _buildFooter(context),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            child: Stack(
+              children: <Widget>[
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _buildTopBar(context),
+                    const SizedBox(height: 24),
+                    _buildBody(context),
+                    const SizedBox(height: 24),
+                    _buildControls(context),
+                    if (controller.runState == TimerRunState.running ||
+                        controller.runState ==
+                            TimerRunState.paused) ...<Widget>[
+                      const SizedBox(height: 20),
+                      _buildFooter(context),
+                    ],
+                  ],
+                ),
+                if (controller.runState != TimerRunState.idle)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SizedBox(
+                      key: const ValueKey<String>('timer_card_progress'),
+                      height: 3,
+                      width: double.infinity,
+                      child: ColoredBox(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: AnimatedFractionallySizedBox(
+                            duration: const Duration(milliseconds: 300),
+                            widthFactor: controller.progress,
+                            heightFactor: 1.0,
+                            child: ColoredBox(
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         );
       },

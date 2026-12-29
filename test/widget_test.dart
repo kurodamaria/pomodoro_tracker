@@ -23,8 +23,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('App shell renders and navigation switches views',
-      (WidgetTester tester) async {
+  testWidgets('App shell renders and navigation switches views', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -39,6 +40,20 @@ void main() {
     // The timer card is the default view.
     expect(find.text('START'), findsOneWidget);
 
+    // The hairline progress bar is hidden while idle...
+    expect(
+      find.byKey(const ValueKey<String>('timer_card_progress')),
+      findsNothing,
+    );
+
+    // ...and appears once the timer starts.
+    await tester.tap(find.text('START'));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey<String>('timer_card_progress')),
+      findsOneWidget,
+    );
+
     // Switch to Stats.
     await tester.tap(find.widgetWithText(TextButton, 'Stats'));
     await tester.pump();
@@ -50,8 +65,9 @@ void main() {
     expect(find.text('Settings'), findsWidgets);
   });
 
-  testWidgets('Timer card controls reflect the run state',
-      (WidgetTester tester) async {
+  testWidgets('Timer card controls reflect the run state', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -81,8 +97,9 @@ void main() {
     expect(find.text('PAUSE'), findsNothing);
   });
 
-  testWidgets('Adding a task shows it as the active task in the TimerCard',
-      (WidgetTester tester) async {
+  testWidgets('Adding a task shows it as the active task in the TimerCard', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -123,8 +140,9 @@ void main() {
     );
   });
 
-  testWidgets('Selecting a scheme updates the timer countdown',
-      (WidgetTester tester) async {
+  testWidgets('Selecting a scheme updates the timer countdown', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -147,8 +165,9 @@ void main() {
     expect(find.text('30 : 00'), findsOneWidget);
   });
 
-  testWidgets('Stats screen shows the daily goal and empty state',
-      (WidgetTester tester) async {
+  testWidgets('Stats screen shows the daily goal and empty state', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -169,8 +188,9 @@ void main() {
     );
   });
 
-  testWidgets('Renders without overflow at a 260px wide viewport',
-      (WidgetTester tester) async {
+  testWidgets('Renders without overflow at a 260px wide viewport', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(260, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -189,8 +209,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Stats range control is scoped to the summary cards',
-      (WidgetTester tester) async {
+  testWidgets('Stats range control is scoped to the summary cards', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -215,8 +236,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Stats screen renders without overflow at a 260px viewport',
-      (WidgetTester tester) async {
+  testWidgets('Stats screen renders without overflow at a 260px viewport', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(260, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -239,8 +261,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Mini Mode toggles to MiniTimerView and back',
-      (WidgetTester tester) async {
+  testWidgets('Mini Mode toggles to MiniTimerView and back', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -264,8 +287,9 @@ void main() {
     expect(find.byType(TodoSection), findsOneWidget);
   });
 
-  testWidgets('Break phase offers SKIP instead of PAUSE',
-      (WidgetTester tester) async {
+  testWidgets('Break phase offers SKIP instead of PAUSE', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -296,8 +320,9 @@ void main() {
     expect(find.text('PAUSE'), findsNothing);
   });
 
-  testWidgets('FINISH TIME is hidden while the TODO queue is empty',
-      (WidgetTester tester) async {
+  testWidgets('FINISH TIME is hidden while the TODO queue is empty', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -319,8 +344,9 @@ void main() {
     expect(find.textContaining('FINISH TIME'), findsOneWidget);
   });
 
-  testWidgets('Settings Application tab exposes the day start hour',
-      (WidgetTester tester) async {
+  testWidgets('Settings Application tab exposes the day start hour', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       PomodoroTrackerApp(
         soundService: SoundService(enabled: false),
@@ -338,18 +364,23 @@ void main() {
     expect(find.text('New day starts at'), findsOneWidget);
     expect(find.text('12:00 AM'), findsOneWidget);
     expect(
-      find.text('Sets when your daily count resets. Past stats regroup to match.'),
+      find.text(
+        'Sets when your daily count resets. Past stats regroup to match.',
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('SchedulerDialog files a task in a bucket and moves it back',
-      (WidgetTester tester) async {
+  testWidgets('SchedulerDialog files a task in a bucket and moves it back', (
+    WidgetTester tester,
+  ) async {
     final TaskController tasks = TaskController();
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SchedulerDialog(taskController: tasks)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulerDialog(taskController: tasks)),
+      ),
+    );
 
     expect(find.text('Inbox'), findsOneWidget);
     expect(find.text('Tomorrow'), findsOneWidget);
@@ -364,8 +395,10 @@ void main() {
     await tester.tap(find.byTooltip('Add task'));
     await tester.pumpAndSettle();
 
-    expect(tasks.tasksForBucket(TaskBucket.week).single.title,
-        'Scheduled item');
+    expect(
+      tasks.tasksForBucket(TaskBucket.week).single.title,
+      'Scheduled item',
+    );
     expect(find.text('Scheduled item'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Move to Today'));
@@ -377,8 +410,9 @@ void main() {
     tasks.dispose();
   });
 
-  testWidgets('Mini Mode celebration UI renders without overflow',
-      (WidgetTester tester) async {
+  testWidgets('Mini Mode celebration UI renders without overflow', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(300, 180);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -430,125 +464,136 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('MiniTimerView renders an active task without overflow at 280x128',
-      (WidgetTester tester) async {
-    // 280x160 outer Windows window minus the 32px title bar.
-    tester.view.physicalSize = const Size(280, 128);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'MiniTimerView renders an active task without overflow at 280x128',
+    (WidgetTester tester) async {
+      // 280x160 outer Windows window minus the 32px title bar.
+      tester.view.physicalSize = const Size(280, 128);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final TimerController controller = TimerController()
-      ..setActiveTaskTitle('科研')
-      ..start();
+      final TimerController controller = TimerController()
+        ..setActiveTaskTitle('科研')
+        ..start();
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MiniTimerView(
-          controller: controller,
-          isPinned: true,
-          onTogglePin: () {},
-          onExpand: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MiniTimerView(
+            controller: controller,
+            isPinned: true,
+            onTogglePin: () {},
+            onExpand: () {},
+          ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('25 : 00'), findsOneWidget);
-    expect(find.text('科研'), findsOneWidget);
-    expect(find.text('PAUSE'), findsOneWidget);
+      expect(find.text('25 : 00'), findsOneWidget);
+      expect(find.text('科研'), findsOneWidget);
+      expect(find.text('PAUSE'), findsOneWidget);
 
-    // No RenderFlex overflow exceptions.
-    expect(tester.takeException(), isNull);
+      // The hairline progress bar renders while running.
+      expect(
+        find.byKey(const ValueKey<String>('mini_timer_progress')),
+        findsOneWidget,
+      );
 
-    controller.dispose();
-  });
+      // No RenderFlex overflow exceptions.
+      expect(tester.takeException(), isNull);
 
-  testWidgets('MiniTimerView shows remaining pomodoros and finish time at 280x128',
-      (WidgetTester tester) async {
-    // 280x160 outer Windows window minus the 32px title bar.
-    tester.view.physicalSize = const Size(280, 128);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final TimerController controller = TimerController()..start();
-    final TaskController taskController = TaskController()
-      ..addTask(title: '工作', estimatedPomodoros: 4)
-      ..recordCompletedPomodoroOnActiveTask();
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MiniTimerView(
-          controller: controller,
-          taskController: taskController,
-          isPinned: true,
-          onTogglePin: () {},
-          onExpand: () {},
-        ),
-      ),
-    );
-
-    expect(find.text('工作'), findsOneWidget);
-    expect(find.textContaining('3 left'), findsOneWidget);
-    // Formatted finish time (12h "h:mm AM/PM" or 24h "HH:mm"); the timer's
-    // '25 : 00' has spaced colons so it cannot match this pattern.
-    expect(find.textContaining(RegExp(r'\d{1,2}:\d{2}')), findsOneWidget);
-
-    // No RenderFlex overflow exceptions.
-    expect(tester.takeException(), isNull);
-
-    controller.dispose();
-    taskController.dispose();
-  });
+      controller.dispose();
+    },
+  );
 
   testWidgets(
-      'desktop keyboard shortcuts work unguarded and are ignored while typing',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(
-      PomodoroTrackerApp(
-        soundService: SoundService(enabled: false),
-        windowService: DesktopWindowService(enabled: false),
-        trayService: TrayService(enabled: false),
-      ),
-    );
+    'MiniTimerView shows remaining pomodoros and finish time at 280x128',
+    (WidgetTester tester) async {
+      // 280x160 outer Windows window minus the 32px title bar.
+      tester.view.physicalSize = const Size(280, 128);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    // Space starts the Pomodoro, Space again pauses, Escape stops.
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pump();
-    expect(find.text('PAUSE'), findsOneWidget);
+      final TimerController controller = TimerController()..start();
+      final TaskController taskController = TaskController()
+        ..addTask(title: '工作', estimatedPomodoros: 4)
+        ..recordCompletedPomodoroOnActiveTask();
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pump();
-    expect(find.text('RESUME'), findsOneWidget);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MiniTimerView(
+            controller: controller,
+            taskController: taskController,
+            isPinned: true,
+            onTogglePin: () {},
+            onExpand: () {},
+          ),
+        ),
+      );
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(find.text('START'), findsOneWidget);
+      expect(find.text('工作'), findsOneWidget);
+      expect(find.textContaining('3 left'), findsOneWidget);
+      // Formatted finish time (12h "h:mm AM/PM" or 24h "HH:mm"); the timer's
+      // '25 : 00' has spaced colons so it cannot match this pattern.
+      expect(find.textContaining(RegExp(r'\d{1,2}:\d{2}')), findsOneWidget);
 
-    // M enters Mini Mode; M again returns to the app shell.
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-    await tester.pump();
-    expect(find.byType(MiniTimerView), findsOneWidget);
+      // No RenderFlex overflow exceptions.
+      expect(tester.takeException(), isNull);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-    await tester.pump();
-    expect(find.byType(MiniTimerView), findsNothing);
+      controller.dispose();
+      taskController.dispose();
+    },
+  );
 
-    // S skips from Pomodoro to Short Break.
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
-    await tester.pump();
-    expect(find.text('SHORT BREAK'), findsOneWidget);
+  testWidgets(
+    'desktop keyboard shortcuts work unguarded and are ignored while typing',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        PomodoroTrackerApp(
+          soundService: SoundService(enabled: false),
+          windowService: DesktopWindowService(enabled: false),
+          trayService: TrayService(enabled: false),
+        ),
+      );
 
-    // While the TODO field holds focus the same keys are strict no-ops:
-    // no start, no phase skip, no Mini Mode.
-    await tester.enterText(find.byType(TextField).first, 'm s ');
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
-    await tester.pump();
+      // Space starts the Pomodoro, Space again pauses, Escape stops.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.text('PAUSE'), findsOneWidget);
 
-    expect(find.text('START'), findsOneWidget);
-    expect(find.text('PAUSE'), findsNothing);
-    expect(find.text('SHORT BREAK'), findsOneWidget);
-    expect(find.byType(MiniTimerView), findsNothing);
-  });
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.text('RESUME'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.text('START'), findsOneWidget);
+
+      // M enters Mini Mode; M again returns to the app shell.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pump();
+      expect(find.byType(MiniTimerView), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pump();
+      expect(find.byType(MiniTimerView), findsNothing);
+
+      // S skips from Pomodoro to Short Break.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump();
+      expect(find.text('SHORT BREAK'), findsOneWidget);
+
+      // While the TODO field holds focus the same keys are strict no-ops:
+      // no start, no phase skip, no Mini Mode.
+      await tester.enterText(find.byType(TextField).first, 'm s ');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump();
+
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('PAUSE'), findsNothing);
+      expect(find.text('SHORT BREAK'), findsOneWidget);
+      expect(find.byType(MiniTimerView), findsNothing);
+    },
+  );
 }

@@ -55,10 +55,7 @@ class MiniTimerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[
-        controller,
-        ?taskController,
-      ]),
+      listenable: Listenable.merge(<Listenable>[controller, ?taskController]),
       builder: (BuildContext context, Widget? _) {
         final TimerPhase phase = controller.phase;
         final String? taskTitle = controller.activeTaskTitle;
@@ -66,7 +63,7 @@ class MiniTimerView extends StatelessWidget {
         final int remaining = activeTask == null
             ? 0
             : (activeTask.estimatedPomodoros - activeTask.completedPomodoros)
-                .clamp(0, 999);
+                  .clamp(0, 999);
         String? formattedFinish;
         if (activeTask != null) {
           final DateTime? finishTime = taskController!
@@ -74,139 +71,174 @@ class MiniTimerView extends StatelessWidget {
                 pomodoroMinutes: controller.settings.pomodoroMinutes,
               )[activeTask.id];
           if (finishTime != null) {
-            formattedFinish = MaterialLocalizations.of(context)
-                .formatTimeOfDay(
-                  TimeOfDay.fromDateTime(finishTime),
-                  alwaysUse24HourFormat:
-                      MediaQuery.of(context).alwaysUse24HourFormat,
-                );
+            formattedFinish = MaterialLocalizations.of(context).formatTimeOfDay(
+              TimeOfDay.fromDateTime(finishTime),
+              alwaysUse24HourFormat: MediaQuery.of(context)
+                  .alwaysUse24HourFormat,
+            );
           }
         }
         return Material(
           color: _phaseColor(phase),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Column(
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      IconButton(
-                        onPressed: onTogglePin,
-                        tooltip: isPinned ? 'Unpin' : 'Pin on top',
-                        iconSize: 18,
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          isPinned ? Icons.push_pin : Icons.push_pin_outlined,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          _phaseLabel(phase),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: onExpand,
-                        tooltip: 'Expand (M)',
-                        iconSize: 18,
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(
-                          Icons.open_in_full,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+          child: Stack(
+            children: <Widget>[
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
                   ),
-                  Expanded(
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(
-                              controller.formattedTime,
-                              maxLines: 1,
-                              softWrap: false,
+                  child: Column(
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          IconButton(
+                            onPressed: onTogglePin,
+                            tooltip: isPinned ? 'Unpin' : 'Pin on top',
+                            iconSize: 18,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              isPinned
+                                  ? Icons.push_pin
+                                  : Icons.push_pin_outlined,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              _phaseLabel(phase),
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 34,
-                                fontWeight: FontWeight.w300,
-                                letterSpacing: 1,
-                                fontFeatures: <FontFeature>[
-                                  FontFeature.tabularFigures(),
-                                ],
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.5,
                               ),
                             ),
-                            if (activeTask != null)
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 260,
+                          ),
+                          IconButton(
+                            onPressed: onExpand,
+                            tooltip: 'Expand (M)',
+                            iconSize: 18,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.open_in_full,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  controller.formattedTime,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w300,
+                                    letterSpacing: 1,
+                                    fontFeatures: <FontFeature>[
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: <Widget>[
-                                    Flexible(
-                                      child: Text(
-                                        activeTask.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                        ),
-                                      ),
+                                if (activeTask != null)
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 260,
                                     ),
-                                    Text(
-                                      ' · $remaining left'
-                                      '${formattedFinish != null ? ' · $formattedFinish' : ''}',
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: TextStyle(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.85,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: <Widget>[
+                                        Flexible(
+                                          child: Text(
+                                            activeTask.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                            ),
+                                          ),
                                         ),
+                                        Text(
+                                          ' · $remaining left'
+                                          '${formattedFinish != null ? ' · $formattedFinish' : ''}',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else if (taskTitle != null &&
+                                    taskTitle.isNotEmpty)
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 260,
+                                    ),
+                                    child: Text(
+                                      taskTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
                                         fontSize: 11,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              )
-                            else if (taskTitle != null && taskTitle.isNotEmpty)
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 260,
-                                ),
-                                child: Text(
-                                  taskTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
                                   ),
-                                ),
-                              ),
-                          ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      _buildControls(),
+                    ],
+                  ),
+                ),
+              ),
+              if (!showCelebration && controller.runState != TimerRunState.idle)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SizedBox(
+                    key: const ValueKey<String>('mini_timer_progress'),
+                    height: 3,
+                    width: double.infinity,
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: AnimatedFractionallySizedBox(
+                          duration: const Duration(milliseconds: 300),
+                          widthFactor: controller.progress,
+                          heightFactor: 1.0,
+                          child: ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  _buildControls(),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
         );
       },
@@ -215,9 +247,8 @@ class MiniTimerView extends StatelessWidget {
 
   Widget _buildControls() {
     if (showCelebration) {
-      return _CelebrationControls(
-        onDismiss: onDismissCelebration ?? () {},
-      ).build();
+      return _CelebrationControls(onDismiss: onDismissCelebration ?? () {})
+          .build();
     }
 
     final bool isBreak = controller.phase != TimerPhase.pomodoro;
@@ -275,11 +306,7 @@ class MiniTimerView extends StatelessWidget {
     );
   }
 
-  Widget _actionButton(
-    String label,
-    IconData icon,
-    VoidCallback? onPressed,
-  ) {
+  Widget _actionButton(String label, IconData icon, VoidCallback? onPressed) {
     return TextButton.icon(
       onPressed: onPressed,
       style: TextButton.styleFrom(
@@ -334,7 +361,10 @@ class _CelebrationControls {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: BorderSide(color: Colors.white, width: 1.5),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                 ),
                 child: const Text(
                   'OK',

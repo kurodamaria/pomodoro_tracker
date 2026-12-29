@@ -301,5 +301,33 @@ void main() {
 
       controller.dispose();
     });
+
+    test(
+      'progress is 0.0 idle, 0.0 after start, 0.5 halfway, 0.0 after stop',
+      () {
+        final controller = TimerController(
+          settings: const TimerSettings(
+            pomodoroMinutes: 1,
+            shortBreakMinutes: 1,
+            autoStartBreaks: false,
+          ),
+        );
+
+        expect(controller.progress, 0.0);
+
+        controller.start();
+        expect(controller.progress, 0.0);
+
+        for (int i = 0; i < 30; i++) {
+          controller.tick();
+        }
+        expect(controller.progress, 0.5);
+
+        controller.stop();
+        expect(controller.progress, 0.0);
+
+        controller.dispose();
+      },
+    );
   });
 }

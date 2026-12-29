@@ -12,8 +12,8 @@ import '../models/timer_models.dart';
 /// deterministically in tests without waiting on wall-clock time.
 class TimerController extends ChangeNotifier {
   TimerController({TimerSettings settings = const TimerSettings()})
-      : _settings = settings,
-        _remainingSeconds = settings.pomodoroMinutes * 60;
+    : _settings = settings,
+      _remainingSeconds = settings.pomodoroMinutes * 60;
 
   TimerSettings _settings;
   TimerPhase _phase = TimerPhase.pomodoro;
@@ -40,7 +40,7 @@ class TimerController extends ChangeNotifier {
 
   /// Called when a phase finishes (naturally, early, or via skip).
   void Function(TimerPhase completedPhase, int durationMinutes)?
-      onPhaseCompleted;
+  onPhaseCompleted;
 
   /// Called exactly once when the running countdown reaches 60 seconds.
   VoidCallback? onOneMinuteLeft;
@@ -54,6 +54,24 @@ class TimerController extends ChangeNotifier {
   int get remainingSeconds => _remainingSeconds;
   int get completedInCycle => _completedInCycle;
   int get completedToday => _completedToday;
+
+  /// Monotonic fraction of the current phase elapsed, clamped to 0.0..1.0.
+  ///
+  /// Returns 0.0 while idle; advances toward 1.0 as [_remainingSeconds]
+  /// counts down.
+  double get progress {
+    if (_runState == TimerRunState.idle) {
+      return 0.0;
+    }
+    final int totalSeconds = durationMinutesFor(_phase) * 60;
+    if (totalSeconds <= 0) {
+      return 0.0;
+    }
+    return ((totalSeconds - _remainingSeconds) / totalSeconds)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
   String? get activeTaskTitle => _activeTaskTitle;
 
   /// The countdown as `MM : SS` with two-digit zero padding.
@@ -125,10 +143,7 @@ class TimerController extends ChangeNotifier {
   /// Pass a null [completedInCycle] to preserve long-break progress, which is
   /// the right behaviour when the boundary was crossed mid-streak: the break
   /// was earned by uninterrupted work, not by a calendar date.
-  void resetDailyCycle({
-    int completedToday = 0,
-    int? completedInCycle = 0,
-  }) {
+  void resetDailyCycle({int completedToday = 0, int? completedInCycle = 0}) {
     _completedToday = completedToday;
     if (completedInCycle != null) {
       _completedInCycle = completedInCycle;
@@ -188,7 +203,8 @@ class TimerController extends ChangeNotifier {
 
   /// Completes the current phase immediately. Valid while running or paused.
   void doneEarly() {
-    if (_runState != TimerRunState.running && _runState != TimerRunState.paused) {
+    if (_runState != TimerRunState.running &&
+        _runState != TimerRunState.paused) {
       return;
     }
     _ticker?.cancel();
