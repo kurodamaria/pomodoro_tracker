@@ -42,6 +42,7 @@ class DesktopWindowService {
     try {
       _savedNormalSize ??= await windowManager.getSize();
       await windowManager.setSize(const Size(300, 180));
+      await windowManager.setResizable(false);
       await windowManager.setAlwaysOnTop(alwaysOnTop);
     } catch (_) {
       // Ignore.
@@ -54,6 +55,7 @@ class DesktopWindowService {
     }
     try {
       await windowManager.setAlwaysOnTop(false);
+      await windowManager.setResizable(true);
       await windowManager.setSize(_savedNormalSize ?? const Size(880, 720));
     } catch (_) {
       // Ignore.

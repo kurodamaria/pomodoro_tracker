@@ -428,4 +428,36 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('MiniTimerView renders an active task without overflow at 280x128',
+      (WidgetTester tester) async {
+    // 280x160 outer Windows window minus the 32px title bar.
+    tester.view.physicalSize = const Size(280, 128);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final TimerController controller = TimerController()
+      ..setActiveTaskTitle('科研')
+      ..start();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MiniTimerView(
+          controller: controller,
+          isPinned: true,
+          onTogglePin: () {},
+          onExpand: () {},
+        ),
+      ),
+    );
+
+    expect(find.text('25 : 00'), findsOneWidget);
+    expect(find.text('科研'), findsOneWidget);
+    expect(find.text('PAUSE'), findsOneWidget);
+
+    // No RenderFlex overflow exceptions.
+    expect(tester.takeException(), isNull);
+
+    controller.dispose();
+  });
 }

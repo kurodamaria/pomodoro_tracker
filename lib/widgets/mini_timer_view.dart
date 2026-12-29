@@ -96,14 +96,14 @@ class MiniTimerView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Flexible(
+                  Expanded(
                     child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
                               controller.formattedTime,
                               maxLines: 1,
                               softWrap: false,
@@ -117,18 +117,24 @@ class MiniTimerView extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          ),
-                          if (taskTitle != null && taskTitle.isNotEmpty)
-                            Text(
-                              taskTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
+                            if (taskTitle != null && taskTitle.isNotEmpty)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 260,
+                                ),
+                                child: Text(
+                                  taskTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -145,7 +151,7 @@ class MiniTimerView extends StatelessWidget {
   Widget _buildControls() {
     if (showCelebration) {
       return _CelebrationControls(
-        onDismiss: onDismissCelebration!,
+        onDismiss: onDismissCelebration ?? () {},
       ).build();
     }
 
@@ -259,7 +265,7 @@ class _CelebrationControls {
               ),
               const SizedBox(height: 2),
               OutlinedButton(
-                onPressed: null,
+                onPressed: onDismiss,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: BorderSide(color: Colors.white, width: 1.5),
