@@ -10,6 +10,7 @@ import 'models/timer_models.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
+import 'services/desktop_notification_service.dart';
 import 'services/desktop_window_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/sound_service.dart';
@@ -36,6 +37,7 @@ class PomodoroTrackerApp extends StatefulWidget {
     this.soundService,
     this.windowService,
     this.trayService,
+    this.notificationService,
   });
 
   /// Optional injected sound service, primarily for tests that must avoid the
@@ -48,6 +50,10 @@ class PomodoroTrackerApp extends StatefulWidget {
   /// Optional injected tray service (tests pass `enabled: false`).
   final TrayService? trayService;
 
+  /// Optional injected desktop notification service (tests pass
+  /// `enabled: false` to stay isolated from platform channels).
+  final DesktopNotificationService? notificationService;
+
   @override
   State<PomodoroTrackerApp> createState() => _PomodoroTrackerAppState();
 }
@@ -56,8 +62,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     with WindowListener, WidgetsBindingObserver {
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
-  final GlobalKey<NavigatorState> _navigatorKey =
-      GlobalKey<NavigatorState>();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   late final LocalStorageService _storage;
   late final SoundService _soundService;
@@ -74,6 +79,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   bool _isCloseDialogOpen = false;
 
   late final TrayService _trayService;
+  late final DesktopNotificationService _notificationService;
   bool _ownsTrayService = false;
 
   Timer? _rolloverTicker;
@@ -94,6 +100,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _statsController = StatsController(storage: _storage);
     _trayService = widget.trayService ?? TrayService();
     _ownsTrayService = widget.trayService == null;
+    _notificationService =
+        widget.notificationService ?? DesktopNotificationService();
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
     _taskController.syncSettings(_settingsController.settings);
     _statsController.syncSettings(_settingsController.settings);
@@ -106,6 +114,9 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _syncActiveTaskTitle();
     _initTray();
     _initWindow();
+    _notificationService.initialize(
+      onNotificationClick: _windowService.showFromTray,
+    );
     _hydrateAll();
     _rolloverTicker = Timer.periodic(
       const Duration(minutes: 1),
@@ -148,7 +159,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
   void _updateWindowTitle() {
     final TimerController timer = _timerController;
-    final bool active = timer.runState == TimerRunState.running ||
+    final bool active =
+        timer.runState == TimerRunState.running ||
         timer.runState == TimerRunState.paused;
     final String title = active
         ? '${timer.formattedTime.replaceAll(' ', '')} · Pomodoro Tracker'
@@ -261,16 +273,13 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
         HardwareKeyboard.instance.isAltPressed) {
       return false;
     }
-    if (_isCloseDialogOpen ||
-        (_navigatorKey.currentState?.canPop() ?? false)) {
+    if (_isCloseDialogOpen || (_navigatorKey.currentState?.canPop() ?? false)) {
       return false;
     }
-    final BuildContext? focusCtx =
-        FocusManager.instance.primaryFocus?.context;
+    final BuildContext? focusCtx = FocusManager.instance.primaryFocus?.context;
     if (focusCtx != null &&
         (focusCtx.widget is EditableText ||
-            focusCtx.findAncestorWidgetOfExactType<EditableText>() !=
-                null)) {
+            focusCtx.findAncestorWidgetOfExactType<EditableText>() != null)) {
       return false;
     }
     switch (event.logicalKey) {
@@ -385,7 +394,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
   Future<void> _maybeQuit() async {
     final TimerController timer = _timerController;
-    final bool runningPomodoro = timer.phase == TimerPhase.pomodoro &&
+    final bool runningPomodoro =
+        timer.phase == TimerPhase.pomodoro &&
         (timer.runState == TimerRunState.running ||
             timer.runState == TimerRunState.paused);
     if (runningPomodoro) {
@@ -451,6 +461,25 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     // single-shot Pomodoro instead of looping into another phase.
     if (allTasksCompleted || !hadActiveTask) {
       _timerController.selectPhase(TimerPhase.pomodoro);
+    }
+
+    // Native OS toasts fire even when the alarm sound is muted so that
+    // background users still get a visual cue outside the app window.
+    if (allTasksCompleted) {
+      _notificationService.show(
+        title: 'Pomodoro Tracker',
+        body: 'All tasks complete! Take a well-earned break.',
+      );
+    } else if (!hadActiveTask) {
+      _notificationService.show(
+        title: 'Pomodoro Tracker',
+        body: 'Timer complete!',
+      );
+    } else {
+      _notificationService.show(
+        title: 'Pomodoro Tracker',
+        body: _phaseAnnouncement(phase),
+      );
     }
 
     if (_settingsController.settings.playAlarmSound) {
@@ -524,6 +553,10 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     if (_settingsController.settings.notifyOneMinuteLeft) {
       _soundService.playOneMinuteWarning(_settingsController.settings.volume);
       _showBanner('1 minute remaining');
+      _notificationService.show(
+        title: 'Pomodoro Tracker',
+        body: '1 minute remaining',
+      );
     }
   }
 
@@ -546,11 +579,14 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
   void _testNotification() {
     _soundService.playAlarm(_settingsController.settings.volume);
+    _notificationService.show(
+      title: 'Pomodoro Tracker',
+      body: 'Test notification — alerts are working!',
+    );
   }
 
   void _syncActiveTaskTitle() {
-    _timerController
-        .setActiveTaskTitle(_taskController.activeTask?.title);
+    _timerController.setActiveTaskTitle(_taskController.activeTask?.title);
     _timerController.setHasPendingTasks(_taskController.activeTask != null);
   }
 
@@ -592,7 +628,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
                   onTogglePin: _toggleMiniPin,
                   onExpand: _toggleMiniMode,
                   showCelebration: _miniCelebration,
-                  onDismissCelebration: () => setState(() => _miniCelebration = false),
+                  onDismissCelebration: () =>
+                      setState(() => _miniCelebration = false),
                 )
               : AppShell(
                   settingsController: _settingsController,
@@ -690,10 +727,7 @@ class _AppShellState extends State<AppShell> {
                 IconButton(
                   onPressed: () => _selectSection(1),
                   tooltip: 'Stats',
-                  icon: Icon(
-                    Icons.bar_chart,
-                    color: _navColor(context, 1),
-                  ),
+                  icon: Icon(Icons.bar_chart, color: _navColor(context, 1)),
                 ),
                 IconButton(
                   onPressed: () => _selectSection(2),

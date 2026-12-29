@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pomodoro_tracker/main.dart';
 import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
+import 'package:pomodoro_tracker/services/desktop_notification_service.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
 import 'package:pomodoro_tracker/services/tray_service.dart';
@@ -31,6 +32,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -73,6 +75,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -105,6 +108,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -148,6 +152,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -173,6 +178,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -200,6 +206,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
     await tester.pumpAndSettle();
@@ -217,6 +224,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -248,6 +256,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -271,6 +280,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -297,6 +307,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -330,6 +341,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -354,6 +366,7 @@ void main() {
         soundService: SoundService(enabled: false),
         windowService: DesktopWindowService(enabled: false),
         trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
       ),
     );
 
@@ -553,6 +566,7 @@ void main() {
           soundService: SoundService(enabled: false),
           windowService: DesktopWindowService(enabled: false),
           trayService: TrayService(enabled: false),
+          notificationService: DesktopNotificationService(enabled: false),
         ),
       );
 
