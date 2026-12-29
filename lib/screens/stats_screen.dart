@@ -37,7 +37,9 @@ class _StatsScreenState extends State<StatsScreen> {
   StatsRange _range = StatsRange.week;
 
   Future<void> _exportCsv() async {
-    await Clipboard.setData(ClipboardData(text: widget.statsController.toCsv()));
+    await Clipboard.setData(
+      ClipboardData(text: widget.statsController.toCsv()),
+    );
     if (!mounted) {
       return;
     }
@@ -47,7 +49,9 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   String _formatDateTime(BuildContext context, DateTime dateTime) {
-    final MaterialLocalizations localizations = MaterialLocalizations.of(context);
+    final MaterialLocalizations localizations = MaterialLocalizations.of(
+      context,
+    );
     final String date = localizations.formatShortDate(dateTime);
     final String time = localizations.formatTimeOfDay(
       TimeOfDay.fromDateTime(dateTime),
@@ -74,12 +78,17 @@ class _StatsScreenState extends State<StatsScreen> {
       builder: (BuildContext context, Widget? _) {
         final DateTime now = DateTime.now();
         final int todayCount = widget.statsController.pomodorosOnDate(now);
-        final int focusMinutes =
-            widget.statsController.focusMinutesInLastDays(_range.days);
-        final int pomodoros =
-            widget.statsController.pomodorosInLastDays(_range.days);
-        final List<MapEntry<DateTime, int>> series =
-            widget.statsController.dailyFocusMinutesSeries(7, now: now);
+        final int focusMinutes = widget.statsController.focusMinutesInLastDays(
+          _range.days,
+        );
+        final int pomodoros = widget.statsController.pomodorosInLastDays(
+          _range.days,
+        );
+        final int streak = widget.statsController.currentStreak(now: now);
+        final int dailyAvgMinutes = widget.statsController
+            .dailyAverageMinutesInLastDays(_range.days, now: now);
+        final List<MapEntry<DateTime, int>> series = widget.statsController
+            .dailyFocusMinutesSeries(7, now: now);
         final List<PomodoroSessionRecord> records =
             widget.statsController.recentRecords;
 
@@ -91,59 +100,80 @@ class _StatsScreenState extends State<StatsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // The goal counter is always for the current logical day, so
-                  // it is deliberately kept out of the selectable range below.
-                  _KpiCard(
-                    title: "Today's Goal",
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  // Daily cards are always for the current logical day and the
+                  // ongoing streak, so they sit outside the selectable range.
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        _kpiValue('$todayCount / ${widget.dailyGoal}'),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: widget.dailyGoal == 0
-                              ? 0
-                              : (todayCount / widget.dailyGoal)
-                                  .clamp(0.0, 1.0)
-                                  .toDouble(),
+                        Expanded(
+                          child: _KpiCard(
+                            title: "Today's Goal",
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                _kpiValue('$todayCount / ${widget.dailyGoal}'),
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(
+                                  value: widget.dailyGoal == 0
+                                      ? 0
+                                      : (todayCount / widget.dailyGoal)
+                                            .clamp(0.0, 1.0)
+                                            .toDouble(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _KpiCard(
+                            title: 'Current Streak',
+                            child: _kpiValue(
+                              '$streak ${streak == 1 ? 'day' : 'days'}',
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  // Scoped to the two summary cards underneath it: the trend
-                  // chart is always a rolling 7-day window.
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'SUMMARY FOR',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.6,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.6),
+                  const SizedBox(height: 16),
+                  // The range selector is scoped to the KPI row it controls;
+                  // Wrap keeps the header intact at narrow widths.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      const Text(
+                        'Summary',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: <Widget>[
-                        for (final StatsRange range in StatsRange.values)
-                          ChoiceChip(
-                            label: Text(range.label),
-                            selected: range == _range,
-                            onSelected: (bool _) =>
-                                setState(() => _range = range),
+                      SegmentedButton<StatsRange>(
+                        segments: const <ButtonSegment<StatsRange>>[
+                          ButtonSegment<StatsRange>(
+                            value: StatsRange.today,
+                            label: Text('Today'),
                           ),
-                      ],
-                    ),
+                          ButtonSegment<StatsRange>(
+                            value: StatsRange.week,
+                            label: Text('7 Days'),
+                          ),
+                          ButtonSegment<StatsRange>(
+                            value: StatsRange.month,
+                            label: Text('30 Days'),
+                          ),
+                        ],
+                        selected: <StatsRange>{_range},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (Set<StatsRange> selection) =>
+                            setState(() => _range = selection.first),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   IntrinsicHeight(
@@ -153,9 +183,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         Expanded(
                           child: _KpiCard(
                             title: 'Focus Time',
-                            child: _kpiValue(
-                              '${focusMinutes ~/ 60}h ${focusMinutes % 60}m',
-                            ),
+                            child: _kpiValue(_formatDuration(focusMinutes)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -163,6 +191,13 @@ class _StatsScreenState extends State<StatsScreen> {
                           child: _KpiCard(
                             title: 'Pomodoros',
                             child: _kpiValue('$pomodoros'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _KpiCard(
+                            title: 'Daily Avg',
+                            child: _kpiValue(_formatDuration(dailyAvgMinutes)),
                           ),
                         ),
                       ],
@@ -174,47 +209,44 @@ class _StatsScreenState extends State<StatsScreen> {
                   // The header stacks below ~420px so the export/clear actions
                   // can never push the title out of a narrow window.
                   LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints constraints) {
-                      const Widget title = Text(
-                        'Recent Sessions',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      );
-                      final Widget actions = Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: <Widget>[
-                          OutlinedButton(
-                            onPressed: _exportCsv,
-                            child: const Text('Export CSV'),
-                          ),
-                          TextButton(
-                            onPressed: widget.statsController.clearHistory,
-                            child: const Text('Clear'),
-                          ),
-                        ],
-                      );
-                      if (constraints.maxWidth < 420) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            title,
-                            const SizedBox(height: 8),
-                            actions,
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: <Widget>[
-                          title,
-                          const Spacer(),
-                          actions,
-                        ],
-                      );
-                    },
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          const Widget title = Text(
+                            'Recent Sessions',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          );
+                          final Widget actions = Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: <Widget>[
+                              OutlinedButton(
+                                onPressed: _exportCsv,
+                                child: const Text('Export CSV'),
+                              ),
+                              TextButton(
+                                onPressed: widget.statsController.clearHistory,
+                                child: const Text('Clear'),
+                              ),
+                            ],
+                          );
+                          if (constraints.maxWidth < 420) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                title,
+                                const SizedBox(height: 8),
+                                actions,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: <Widget>[title, const Spacer(), actions],
+                          );
+                        },
                   ),
                   const SizedBox(height: 8),
                   if (records.isEmpty)
@@ -225,9 +257,7 @@ class _StatsScreenState extends State<StatsScreen> {
                         'your stats here.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
+                          color: Theme.of(context).colorScheme.onSurface
                               .withValues(alpha: 0.6),
                           fontStyle: FontStyle.italic,
                         ),
@@ -249,6 +279,13 @@ class _StatsScreenState extends State<StatsScreen> {
         );
       },
     );
+  }
+
+  String _formatDuration(int minutes) {
+    if (minutes >= 60) {
+      return '${minutes ~/ 60}h ${minutes % 60}m';
+    }
+    return '${minutes}m';
   }
 
   Widget _kpiValue(String value) {
@@ -280,9 +317,7 @@ class _KpiCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
+                color: Theme.of(context).colorScheme.onSurface
                     .withValues(alpha: 0.6),
               ),
             ),
@@ -352,8 +387,8 @@ class _ChartCard extends StatelessWidget {
                             height: entry.value == 0 || maxMinutes == 0
                                 ? 0
                                 : ((entry.value / maxMinutes) * 72)
-                                    .clamp(4.0, 72.0)
-                                    .toDouble(),
+                                      .clamp(4.0, 72.0)
+                                      .toDouble(),
                             margin: const EdgeInsets.symmetric(horizontal: 6),
                             decoration: BoxDecoration(
                               color: AppTheme.brandCrimson,

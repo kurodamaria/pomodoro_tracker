@@ -13,7 +13,7 @@ import '../services/local_storage_service.dart';
 /// leaderboard is involved.
 class StatsController extends ChangeNotifier {
   StatsController({this._storage, int dayStartHour = 0})
-      : _dayStartHour = dayStartHour.clamp(0, 23);
+    : _dayStartHour = dayStartHour.clamp(0, 23);
 
   final LocalStorageService? _storage;
   final List<PomodoroSessionRecord> _records = <PomodoroSessionRecord>[];
@@ -50,9 +50,10 @@ class StatsController extends ChangeNotifier {
   /// All recorded sessions, newest first.
   List<PomodoroSessionRecord> get recentRecords {
     final List<PomodoroSessionRecord> sorted =
-        List<PomodoroSessionRecord>.from(_records)
-          ..sort((PomodoroSessionRecord a, PomodoroSessionRecord b) =>
-              b.completedAt.compareTo(a.completedAt));
+        List<PomodoroSessionRecord>.from(_records)..sort(
+          (PomodoroSessionRecord a, PomodoroSessionRecord b) =>
+              b.completedAt.compareTo(a.completedAt),
+        );
     return List<PomodoroSessionRecord>.unmodifiable(sorted);
   }
 
@@ -97,9 +98,11 @@ class StatsController extends ChangeNotifier {
   int pomodorosInLastDays(int days, {DateTime? now}) {
     final Set<String> keys = _dayKeys(days, now);
     return _records
-        .where((PomodoroSessionRecord record) =>
-            record.phase == TimerPhase.pomodoro &&
-            keys.contains(_keyForTimestamp(record.completedAt)))
+        .where(
+          (PomodoroSessionRecord record) =>
+              record.phase == TimerPhase.pomodoro &&
+              keys.contains(_keyForTimestamp(record.completedAt)),
+        )
         .length;
   }
 
@@ -107,11 +110,52 @@ class StatsController extends ChangeNotifier {
   int focusMinutesInLastDays(int days, {DateTime? now}) {
     final Set<String> keys = _dayKeys(days, now);
     return _records
-        .where((PomodoroSessionRecord record) =>
-            record.phase == TimerPhase.pomodoro &&
-            keys.contains(_keyForTimestamp(record.completedAt)))
-        .fold<int>(0, (int sum, PomodoroSessionRecord r) =>
-            sum + r.durationMinutes);
+        .where(
+          (PomodoroSessionRecord record) =>
+              record.phase == TimerPhase.pomodoro &&
+              keys.contains(_keyForTimestamp(record.completedAt)),
+        )
+        .fold<int>(
+          0,
+          (int sum, PomodoroSessionRecord r) => sum + r.durationMinutes,
+        );
+  }
+
+  /// Consecutive logical days with at least one completed pomodoro, ending
+  /// today or — with a same-day grace period — yesterday when today's first
+  /// pomodoro has not been completed yet. Returns 0 when nothing recent.
+  int currentStreak({DateTime? now}) {
+    final Set<String> activeDays = _records
+        .where((PomodoroSessionRecord r) => r.phase == TimerPhase.pomodoro)
+        .map((PomodoroSessionRecord r) => _keyForTimestamp(r.completedAt))
+        .toSet();
+    if (activeDays.isEmpty) {
+      return 0;
+    }
+    final DateTime today = _logicalDate(now ?? DateTime.now());
+    final DateTime yesterday = DateTime(today.year, today.month, today.day - 1);
+    DateTime cursor;
+    if (activeDays.contains(_keyForDate(today))) {
+      cursor = today;
+    } else if (activeDays.contains(_keyForDate(yesterday))) {
+      cursor = yesterday;
+    } else {
+      return 0;
+    }
+    int streak = 0;
+    while (activeDays.contains(_keyForDate(cursor))) {
+      streak += 1;
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+    }
+    return streak;
+  }
+
+  /// Average focus minutes per logical day across the last [days] days.
+  int dailyAverageMinutesInLastDays(int days, {DateTime? now}) {
+    if (days <= 0) {
+      return 0;
+    }
+    return (focusMinutesInLastDays(days, now: now) / days).round();
   }
 
   /// Focus minutes from pomodoro sessions in the last [days] logical days
@@ -132,7 +176,9 @@ class StatsController extends ChangeNotifier {
   /// Serialises all records as CSV with quote-escaped task titles.
   String toCsv() {
     final StringBuffer buffer = StringBuffer();
-    buffer.writeln('id,completed_at,phase,duration_minutes,category,task_title');
+    buffer.writeln(
+      'id,completed_at,phase,duration_minutes,category,task_title',
+    );
     for (final PomodoroSessionRecord record in _records) {
       final String title = record.taskTitle == null
           ? ''
@@ -158,14 +204,18 @@ class StatsController extends ChangeNotifier {
   }
 
   Iterable<PomodoroSessionRecord> _pomodorosOnKey(String key) {
-    return _records.where((PomodoroSessionRecord record) =>
-        record.phase == TimerPhase.pomodoro &&
-        _keyForTimestamp(record.completedAt) == key);
+    return _records.where(
+      (PomodoroSessionRecord record) =>
+          record.phase == TimerPhase.pomodoro &&
+          _keyForTimestamp(record.completedAt) == key,
+    );
   }
 
   int _focusMinutes(Iterable<PomodoroSessionRecord> records) {
-    return records.fold<int>(0,
-        (int sum, PomodoroSessionRecord r) => sum + r.durationMinutes);
+    return records.fold<int>(
+      0,
+      (int sum, PomodoroSessionRecord r) => sum + r.durationMinutes,
+    );
   }
 
   Set<String> _dayKeys(int days, DateTime? now) {
@@ -186,8 +236,7 @@ class StatsController extends ChangeNotifier {
 
   /// Calendar date of the logical day that contains [timestamp].
   DateTime _logicalDate(DateTime timestamp) {
-    final DateTime shifted =
-        timestamp.subtract(Duration(hours: _dayStartHour));
+    final DateTime shifted = timestamp.subtract(Duration(hours: _dayStartHour));
     return DateTime(shifted.year, shifted.month, shifted.day);
   }
 
@@ -200,7 +249,8 @@ class StatsController extends ChangeNotifier {
   /// Went through the same rule as [_keyForTimestamp] so labels and records
   /// can never disagree; a date-only value must not be shifted twice.
   String _keyForDate(DateTime date) => _keyForTimestamp(
-      DateTime(date.year, date.month, date.day, _dayStartHour));
+    DateTime(date.year, date.month, date.day, _dayStartHour),
+  );
 
   @override
   void dispose() {

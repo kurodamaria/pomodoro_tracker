@@ -223,7 +223,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Stats'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SUMMARY FOR'), findsOneWidget);
+    expect(find.text('Summary'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('7 Days'), findsOneWidget);
     expect(find.text('30 Days'), findsOneWidget);
@@ -256,7 +256,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Today's Goal"), findsOneWidget);
-    expect(find.text('SUMMARY FOR'), findsOneWidget);
+    expect(find.text('Current Streak'), findsOneWidget);
+    expect(find.text('Summary'), findsOneWidget);
+    expect(find.text('Daily Avg'), findsOneWidget);
     expect(find.text('Last 7 Days (Minutes)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

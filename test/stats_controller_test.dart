@@ -75,10 +75,7 @@ void main() {
 
     test('clearHistory removes every record', () {
       final controller = StatsController();
-      controller.recordSession(
-        phase: TimerPhase.pomodoro,
-        durationMinutes: 25,
-      );
+      controller.recordSession(phase: TimerPhase.pomodoro, durationMinutes: 25);
       controller.clearHistory();
       expect(controller.recentRecords, isEmpty);
     });
@@ -115,8 +112,8 @@ void main() {
         completedAt: DateTime(2026, 3, 10, 8),
       );
 
-      final List<MapEntry<DateTime, int>> series =
-          controller.dailyFocusMinutesSeries(3, now: now);
+      final List<MapEntry<DateTime, int>> series = controller
+          .dailyFocusMinutesSeries(3, now: now);
 
       // Verify 3 entries, oldest first
       expect(series.length, 3);
@@ -190,6 +187,154 @@ void main() {
       // belongs to March 9 and March 10 no longer counts it.
       expect(controller.pomodorosOnDate(DateTime(2026, 3, 10, 5)), 0);
       expect(controller.pomodorosOnDate(DateTime(2026, 3, 9, 12)), 1);
+    });
+
+    test('currentStreak is 0 when there are no pomodoros', () {
+      final controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+
+      expect(controller.currentStreak(now: DateTime(2026, 3, 11, 12)), 0);
+
+      controller.dispose();
+    });
+
+    test('currentStreak counts consecutive days ending today', () {
+      final controller = StatsController();
+      for (final DateTime day in <DateTime>[
+        DateTime(2026, 3, 9, 9),
+        DateTime(2026, 3, 10, 9),
+        DateTime(2026, 3, 11, 9),
+      ]) {
+        controller.recordSession(
+          phase: TimerPhase.pomodoro,
+          durationMinutes: 25,
+          completedAt: day,
+        );
+      }
+
+      expect(controller.currentStreak(now: DateTime(2026, 3, 11, 12)), 3);
+
+      controller.dispose();
+    });
+
+    test('currentStreak preserves the streak when today has none yet', () {
+      final controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 9, 9),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+
+      // 8 AM before the first pomodoro: yesterday still counts.
+      expect(controller.currentStreak(now: DateTime(2026, 3, 11, 8)), 2);
+
+      controller.dispose();
+    });
+
+    test('currentStreak stops at the first gap', () {
+      final controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 9, 9),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 11, 9),
+      );
+
+      expect(controller.currentStreak(now: DateTime(2026, 3, 11, 12)), 1);
+
+      controller.dispose();
+    });
+
+    test('currentStreak ignores non-pomodoro phases', () {
+      final controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 11, 9),
+      );
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+      controller.recordSession(
+        phase: TimerPhase.longBreak,
+        durationMinutes: 15,
+        completedAt: DateTime(2026, 3, 9, 9),
+      );
+
+      expect(controller.currentStreak(now: DateTime(2026, 3, 11, 12)), 1);
+
+      controller.dispose();
+    });
+
+    test('currentStreak respects a non-zero dayStartHour', () {
+      // 01:30 belongs to the previous logical day when the day starts at 04:00.
+      final lateNight = StatsController(dayStartHour: 4);
+      lateNight.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 23),
+      );
+      lateNight.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 11, 1, 30),
+      );
+
+      // Both sessions fall in the same logical day (2026-03-10).
+      expect(lateNight.currentStreak(now: DateTime(2026, 3, 11, 2)), 1);
+      lateNight.dispose();
+
+      // With a midnight boundary they are two separate days.
+      final midnight = StatsController();
+      midnight.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 23),
+      );
+      midnight.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 11, 1, 30),
+      );
+      expect(midnight.currentStreak(now: DateTime(2026, 3, 11, 2)), 2);
+      midnight.dispose();
+    });
+
+    test('dailyAverageMinutesInLastDays averages across the window', () {
+      final controller = StatsController();
+      for (int i = 6; i >= 0; i--) {
+        controller.recordSession(
+          phase: TimerPhase.pomodoro,
+          durationMinutes: 20,
+          completedAt: DateTime(2026, 3, 11).subtract(Duration(days: i)),
+        );
+      }
+
+      expect(
+        controller.dailyAverageMinutesInLastDays(
+          7,
+          now: DateTime(2026, 3, 11, 12),
+        ),
+        20,
+      );
+      expect(controller.dailyAverageMinutesInLastDays(0), 0);
+
+      controller.dispose();
     });
   });
 }
