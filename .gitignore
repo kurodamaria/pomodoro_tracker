@@ -49,3 +49,6 @@ app.*.map.json
 
 # Snapshot tool output dump (regenerated per task)
 tool/snapshot_output.txt
+
+# Pi agent scratch (chrome screenshots, session artifacts)
+.pi/
