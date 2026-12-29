@@ -330,4 +330,119 @@ void main() {
       },
     );
   });
+
+  group('wall-clock syncWithClock', () {
+    test('advancing the fake clock by 15s subtracts exactly 15s', () {
+      DateTime fakeNow = DateTime(2026, 3, 11, 12);
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          autoStartBreaks: false,
+        ),
+        clock: () => fakeNow,
+      );
+
+      controller.start();
+      expect(controller.remainingSeconds, 60);
+
+      fakeNow = fakeNow.add(const Duration(seconds: 15));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 45);
+
+      controller.dispose();
+    });
+
+    test('crossing the 60s threshold fires onOneMinuteLeft exactly once', () {
+      DateTime fakeNow = DateTime(2026, 3, 11, 12);
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 2,
+          shortBreakMinutes: 1,
+          autoStartBreaks: false,
+        ),
+        clock: () => fakeNow,
+      );
+
+      int oneMinuteLeftCalls = 0;
+      controller.onOneMinuteLeft = () => oneMinuteLeftCalls += 1;
+
+      controller.start();
+      fakeNow = fakeNow.add(const Duration(seconds: 50));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 70);
+      expect(oneMinuteLeftCalls, 0);
+
+      // One jump straight across the threshold (70s -> 55s).
+      fakeNow = fakeNow.add(const Duration(seconds: 15));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 55);
+      expect(oneMinuteLeftCalls, 1);
+
+      // Further stalls must not re-fire it.
+      fakeNow = fakeNow.add(const Duration(seconds: 10));
+      controller.syncWithClock();
+      expect(oneMinuteLeftCalls, 1);
+
+      controller.dispose();
+    });
+
+    test('advancing past the full duration completes the phase', () {
+      DateTime fakeNow = DateTime(2026, 3, 11, 12);
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          autoStartBreaks: false,
+          autoStartPomodoros: false,
+        ),
+        clock: () => fakeNow,
+      );
+
+      TimerPhase? completed;
+      controller.onPhaseCompleted = (TimerPhase phase, int duration) =>
+          completed = phase;
+
+      controller.start();
+      fakeNow = fakeNow.add(const Duration(seconds: 61));
+      controller.syncWithClock();
+
+      expect(completed, TimerPhase.pomodoro);
+      expect(controller.phase, TimerPhase.shortBreak);
+      expect(controller.remainingSeconds, 60);
+      expect(controller.runState, TimerRunState.idle);
+
+      controller.dispose();
+    });
+
+    test('pause clears the target so a stall does not eat remaining time', () {
+      DateTime fakeNow = DateTime(2026, 3, 11, 12);
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          autoStartBreaks: false,
+        ),
+        clock: () => fakeNow,
+      );
+
+      controller.start();
+      fakeNow = fakeNow.add(const Duration(seconds: 10));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 50);
+
+      controller.pause();
+      fakeNow = fakeNow.add(const Duration(minutes: 10));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 50);
+
+      controller.resume();
+      expect(controller.remainingSeconds, 50);
+      fakeNow = fakeNow.add(const Duration(seconds: 20));
+      controller.syncWithClock();
+      expect(controller.remainingSeconds, 30);
+
+      controller.dispose();
+    });
+  });
 }

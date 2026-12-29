@@ -11,11 +11,15 @@ import '../models/timer_models.dart';
 /// `tick()` is exposed publicly so the countdown can be advanced
 /// deterministically in tests without waiting on wall-clock time.
 class TimerController extends ChangeNotifier {
-  TimerController({TimerSettings settings = const TimerSettings()})
-    : _settings = settings,
-      _remainingSeconds = settings.pomodoroMinutes * 60;
+  TimerController({
+    TimerSettings settings = const TimerSettings(),
+    DateTime Function()? clock,
+  }) : _settings = settings,
+       _now = clock ?? DateTime.now,
+       _remainingSeconds = settings.pomodoroMinutes * 60;
 
   TimerSettings _settings;
+  final DateTime Function() _now;
   TimerPhase _phase = TimerPhase.pomodoro;
   TimerRunState _runState = TimerRunState.idle;
   int _remainingSeconds;
@@ -23,6 +27,7 @@ class TimerController extends ChangeNotifier {
   int _completedToday = 0;
   String? _activeTaskTitle;
   Timer? _ticker;
+  DateTime? _targetEndTime;
 
   bool _hasPendingTasks = true;
 
@@ -165,7 +170,11 @@ class TimerController extends ChangeNotifier {
       return;
     }
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    _targetEndTime = _now().add(Duration(seconds: _remainingSeconds));
+    _ticker = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => syncWithClock(),
+    );
     _runState = TimerRunState.running;
     notifyListeners();
   }
@@ -177,6 +186,7 @@ class TimerController extends ChangeNotifier {
     }
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
     _runState = TimerRunState.paused;
     notifyListeners();
   }
@@ -187,7 +197,11 @@ class TimerController extends ChangeNotifier {
       return;
     }
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    _targetEndTime = _now().add(Duration(seconds: _remainingSeconds));
+    _ticker = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => syncWithClock(),
+    );
     _runState = TimerRunState.running;
     notifyListeners();
   }
@@ -196,6 +210,7 @@ class TimerController extends ChangeNotifier {
   void stop() {
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
     _runState = TimerRunState.idle;
     _resetRemainingForCurrentPhase();
     notifyListeners();
@@ -209,6 +224,7 @@ class TimerController extends ChangeNotifier {
     }
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
     _completePhase();
   }
 
@@ -219,6 +235,7 @@ class TimerController extends ChangeNotifier {
 
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
 
     if (_phase == TimerPhase.pomodoro) {
       final int nextCompleted = _completedInCycle + 1;
@@ -248,6 +265,7 @@ class TimerController extends ChangeNotifier {
   void selectPhase(TimerPhase target) {
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
     _phase = target;
     _runState = TimerRunState.idle;
     _resetRemainingForCurrentPhase();
@@ -269,6 +287,45 @@ class TimerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reconciles the countdown with the wall clock.
+  ///
+  /// Runs on a 500ms heartbeat while a phase is running and again on
+  /// `AppLifecycleState.resumed`, so throttled or suspended windows never
+  /// drift: the displayed second only changes when [_targetEndTime] says it
+  /// should, and listeners are notified at most once per second.
+  void syncWithClock() {
+    if (_runState != TimerRunState.running || _targetEndTime == null) {
+      return;
+    }
+
+    final int remainingMs = _targetEndTime!.difference(_now()).inMilliseconds;
+    final int nextRemaining = remainingMs <= 0
+        ? 0
+        : (remainingMs / 1000.0).ceil();
+
+    if (nextRemaining <= 0) {
+      _ticker?.cancel();
+      _ticker = null;
+      _targetEndTime = null;
+      _remainingSeconds = 0;
+      _completePhase();
+      return;
+    }
+
+    if (nextRemaining == _remainingSeconds) {
+      return;
+    }
+
+    final int previous = _remainingSeconds;
+    _remainingSeconds = nextRemaining;
+
+    onTickSecond?.call();
+    if (previous > 60 && _remainingSeconds <= 60) {
+      onOneMinuteLeft?.call();
+    }
+    notifyListeners();
+  }
+
   /// Advances the countdown by one second.
   ///
   /// Public so tests can drive the timer without real time passing.
@@ -281,8 +338,10 @@ class TimerController extends ChangeNotifier {
     if (_remainingSeconds <= 0) {
       _ticker?.cancel();
       _ticker = null;
+      _targetEndTime = null;
       _completePhase();
     } else {
+      _targetEndTime = _now().add(Duration(seconds: _remainingSeconds));
       onTickSecond?.call();
       if (_remainingSeconds == 60) {
         onOneMinuteLeft?.call();
@@ -331,6 +390,7 @@ class TimerController extends ChangeNotifier {
   void dispose() {
     _ticker?.cancel();
     _ticker = null;
+    _targetEndTime = null;
     super.dispose();
   }
 }

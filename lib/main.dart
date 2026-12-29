@@ -222,6 +222,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _timerController.syncWithClock();
       _checkDayRollover();
     }
   }
