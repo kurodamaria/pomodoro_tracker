@@ -1,6 +1,7 @@
 // Smoke tests for the Pomodoro Tracker app shell, navigation, and timer card.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -496,5 +497,58 @@ void main() {
 
     controller.dispose();
     taskController.dispose();
+  });
+
+  testWidgets(
+      'desktop keyboard shortcuts work unguarded and are ignored while typing',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+      ),
+    );
+
+    // Space starts the Pomodoro, Space again pauses, Escape stops.
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.text('PAUSE'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.text('RESUME'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('START'), findsOneWidget);
+
+    // M enters Mini Mode; M again returns to the app shell.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    expect(find.byType(MiniTimerView), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    expect(find.byType(MiniTimerView), findsNothing);
+
+    // S skips from Pomodoro to Short Break.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+    expect(find.text('SHORT BREAK'), findsOneWidget);
+
+    // While the TODO field holds focus the same keys are strict no-ops:
+    // no start, no phase skip, no Mini Mode.
+    await tester.enterText(find.byType(TextField).first, 'm s ');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('PAUSE'), findsNothing);
+    expect(find.text('SHORT BREAK'), findsOneWidget);
+    expect(find.byType(MiniTimerView), findsNothing);
   });
 }

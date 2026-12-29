@@ -2,6 +2,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:window_manager/legacy.dart';
 
 import 'models/timer_models.dart';
@@ -81,6 +83,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     _storage = LocalStorageService();
     _soundService = widget.soundService ?? SoundService();
     _ownsSoundService = widget.soundService == null;
@@ -214,6 +217,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   @override
   void dispose() {
     _rolloverTicker?.cancel();
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     _timerController.removeListener(_updateWindowTitle);
     _settingsController.removeListener(_syncSettings);
@@ -241,6 +245,56 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
       _windowService.enterMiniMode(alwaysOnTop: _miniPinned);
     } else {
       _windowService.exitMiniMode();
+    }
+  }
+
+  /// Desktop keyboard shortcuts: Space start/pause/resume, S skip phase,
+  /// M toggle Mini Mode, Esc dismiss the celebration or stop the timer.
+  /// Strictly guarded: never fires while an [EditableText] has focus, a
+  /// modal/dialog route is open, or a modifier key is held.
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) {
+      return false;
+    }
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isAltPressed) {
+      return false;
+    }
+    if (_isCloseDialogOpen ||
+        (_navigatorKey.currentState?.canPop() ?? false)) {
+      return false;
+    }
+    final BuildContext? focusCtx =
+        FocusManager.instance.primaryFocus?.context;
+    if (focusCtx != null &&
+        (focusCtx.widget is EditableText ||
+            focusCtx.findAncestorWidgetOfExactType<EditableText>() !=
+                null)) {
+      return false;
+    }
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.space:
+        _handleTrayToggleStartPause();
+        return true;
+      case LogicalKeyboardKey.keyS:
+        _timerController.skipPhase();
+        return true;
+      case LogicalKeyboardKey.keyM:
+        _toggleMiniMode();
+        return true;
+      case LogicalKeyboardKey.escape:
+        if (_miniCelebration) {
+          setState(() => _miniCelebration = false);
+          return true;
+        }
+        if (_timerController.runState != TimerRunState.idle) {
+          _timerController.stop();
+          return true;
+        }
+        return false;
+      default:
+        return false;
     }
   }
 

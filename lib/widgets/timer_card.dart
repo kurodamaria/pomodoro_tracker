@@ -73,7 +73,7 @@ class TimerCard extends StatelessWidget {
         if (onToggleMiniMode != null)
           IconButton(
             onPressed: onToggleMiniMode,
-            tooltip: 'Mini Mode',
+            tooltip: 'Mini Mode (M)',
             icon: const Icon(
               Icons.picture_in_picture_alt_outlined,
               color: Colors.white,
@@ -107,7 +107,7 @@ class TimerCard extends StatelessWidget {
         ),
         IconButton(
           onPressed: controller.skipPhase,
-          tooltip: 'Skip phase',
+          tooltip: 'Skip phase (S)',
           icon: const Icon(Icons.fast_forward, color: Colors.white),
         ),
       ],

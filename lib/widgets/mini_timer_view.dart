@@ -116,7 +116,7 @@ class MiniTimerView extends StatelessWidget {
                       ),
                       IconButton(
                         onPressed: onExpand,
-                        tooltip: 'Expand',
+                        tooltip: 'Expand (M)',
                         iconSize: 18,
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(
