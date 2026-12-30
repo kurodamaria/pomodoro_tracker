@@ -100,6 +100,22 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Toggles the looping brown-noise ambience played during focus sessions.
+  Future<void> setPlayAmbientNoise(bool value) async {
+    _settings = _settings.copyWith(playAmbientNoise: value);
+    _persist();
+    notifyListeners();
+  }
+
+  /// Sets the ambient noise volume, clamped to the `0.0 .. 1.0` range.
+  Future<void> setAmbientVolume(double value) async {
+    _settings = _settings.copyWith(
+      ambientVolume: value.clamp(0.0, 1.0).toDouble(),
+    );
+    _persist();
+    notifyListeners();
+  }
+
   /// Adds a custom focus category. Returns `false` when [name] is blank or
   /// duplicates an existing category name (case-insensitively).
   bool addCategory({required String name, required int colorValue}) {

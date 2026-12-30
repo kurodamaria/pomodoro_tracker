@@ -109,8 +109,10 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _timerController.onOneMinuteLeft = _handleOneMinuteLeft;
     _timerController.onTickSecond = _handleTickSecond;
     _timerController.addListener(_updateWindowTitle);
+    _timerController.addListener(_syncAmbientAudio);
     _taskController.addListener(_syncActiveTaskTitle);
     _settingsController.addListener(_syncSettings);
+    _settingsController.addListener(_syncAmbientAudio);
     _syncActiveTaskTitle();
     _initTray();
     _initWindow();
@@ -233,8 +235,11 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     _timerController.removeListener(_updateWindowTitle);
+    _timerController.removeListener(_syncAmbientAudio);
     _settingsController.removeListener(_syncSettings);
+    _settingsController.removeListener(_syncAmbientAudio);
     _taskController.removeListener(_syncActiveTaskTitle);
+    _soundService.stopAmbientNoise();
     if (_ownsSoundService) {
       _soundService.dispose();
     }
@@ -595,6 +600,24 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _timerController.updateSettings(_settingsController.settings);
     _taskController.syncSettings(_settingsController.settings);
     _statsController.syncSettings(_settingsController.settings);
+  }
+
+  /// Starts or stops the ambient brown-noise loop to match the timer state.
+  ///
+  /// The ambience plays only during an active, running Pomodoro and stops on
+  /// pause, stop, phase completion, or when the setting is disabled. It is
+  /// idempotent, so it is safe to call from every timer and settings update.
+  void _syncAmbientAudio() {
+    final TimerSettings settings = _settingsController.settings;
+    final bool shouldPlay =
+        settings.playAmbientNoise &&
+        _timerController.phase == TimerPhase.pomodoro &&
+        _timerController.runState == TimerRunState.running;
+    if (shouldPlay) {
+      _soundService.startAmbientNoise(volume: settings.ambientVolume);
+    } else {
+      _soundService.stopAmbientNoise();
+    }
   }
 
   ThemeMode get _themeMode {

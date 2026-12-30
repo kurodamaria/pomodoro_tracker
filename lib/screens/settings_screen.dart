@@ -243,6 +243,38 @@ class _NotificationsTab extends StatelessWidget {
           ),
         ),
         SwitchListTile(
+          key: const Key('ambient_noise_switch'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Play brown noise during focus'),
+          value: settings.playAmbientNoise,
+          onChanged: (bool value) => controller.setPlayAmbientNoise(value),
+        ),
+        Row(
+          key: const Key('ambient_volume_slider'),
+          children: <Widget>[
+            const Text('Ambient volume'),
+            Expanded(
+              child: Slider(
+                value: settings.ambientVolume,
+                min: 0.0,
+                max: 1.0,
+                divisions: 20,
+                label: '${(settings.ambientVolume * 100).round()}%',
+                onChanged: settings.playAmbientNoise
+                    ? (double value) => controller.setAmbientVolume(value)
+                    : null,
+              ),
+            ),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${(settings.ambientVolume * 100).round()}%',
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+        SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Notify when 1 minute left'),
           value: settings.notifyOneMinuteLeft,

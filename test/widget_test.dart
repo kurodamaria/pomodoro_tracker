@@ -19,6 +19,30 @@ import 'package:pomodoro_tracker/widgets/scheduler_dialog.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
 import 'package:pomodoro_tracker/widgets/todo_section.dart';
 
+/// A [SoundService] that records ambient-noise lifecycle calls instead of
+/// touching the platform audio channel, so widget tests can assert that the
+/// brown-noise ambience follows the timer run state.
+class _SpySoundService extends SoundService {
+  _SpySoundService() : super(enabled: false);
+
+  final List<String> events = <String>[];
+
+  @override
+  Future<void> startAmbientNoise({required double volume}) async {
+    events.add('start');
+  }
+
+  @override
+  Future<void> setAmbientVolume(double volume) async {
+    events.add('volume');
+  }
+
+  @override
+  Future<void> stopAmbientNoise() async {
+    events.add('stop');
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -657,4 +681,65 @@ void main() {
       expect(find.byType(MiniTimerView), findsNothing);
     },
   );
+
+  testWidgets('Ambient brown noise follows the timer run state', (
+    WidgetTester tester,
+  ) async {
+    final _SpySoundService sound = _SpySoundService();
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: sound,
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Enable the ambience in Settings -> Notifications.
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Notifications'));
+    await tester.pumpAndSettle();
+
+    final Finder ambientSwitch = find.byKey(const Key('ambient_noise_switch'));
+    await tester.ensureVisible(ambientSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(ambientSwitch);
+    await tester.pumpAndSettle();
+
+    // The switch is on, so the ambient volume slider becomes interactive.
+    final Slider ambientSlider = tester.widget<Slider>(
+      find.descendant(
+        of: find.byKey(const Key('ambient_volume_slider')),
+        matching: find.byType(Slider),
+      ),
+    );
+    expect(ambientSlider.onChanged, isNotNull);
+
+    // Back to the timer and start a pomodoro.
+    await tester.tap(find.widgetWithText(TextButton, 'Timer'));
+    await tester.pumpAndSettle();
+
+    sound.events.clear();
+    await tester.tap(find.text('START'));
+    await tester.pump();
+    expect(sound.events, <String>['start']);
+
+    // Pausing stops the ambience.
+    await tester.tap(find.text('PAUSE'));
+    await tester.pump();
+    expect(sound.events.last, 'stop');
+
+    // Resuming restarts it.
+    await tester.tap(find.text('RESUME'));
+    await tester.pump();
+    expect(sound.events.last, 'start');
+
+    // Skipping to a break stops it, because the phase is no longer Pomodoro.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.pump();
+    expect(sound.events.last, 'stop');
+  });
 }

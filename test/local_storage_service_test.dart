@@ -149,4 +149,25 @@ void main() {
     );
     expect(modern.categoryId, 'research');
   });
+
+  test('ambient noise settings round-trip through storage', () async {
+    final LocalStorageService service = LocalStorageService();
+    const TimerSettings settings = TimerSettings(
+      playAmbientNoise: true,
+      ambientVolume: 0.65,
+    );
+
+    await service.saveSettings(settings);
+    final TimerSettings? loaded = await service.loadSettings();
+
+    expect(loaded, isNotNull);
+    expect(loaded!.playAmbientNoise, isTrue);
+    expect(loaded.ambientVolume, closeTo(0.65, 0.0001));
+  });
+
+  test('ambient noise settings default when absent from storage', () {
+    final TimerSettings settings = TimerSettings.fromJson(<String, dynamic>{});
+    expect(settings.playAmbientNoise, isFalse);
+    expect(settings.ambientVolume, closeTo(0.4, 0.0001));
+  });
 }

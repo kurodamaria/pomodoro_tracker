@@ -144,6 +144,8 @@ class TimerSettings {
     this.volume = 0.4,
     this.playAlarmSound = true,
     this.playTickingSound = false,
+    this.playAmbientNoise = false,
+    this.ambientVolume = 0.4,
     this.notifyOneMinuteLeft = false,
     this.clearDoneDaily = true,
     this.addNewTasksToTop = true,
@@ -168,6 +170,13 @@ class TimerSettings {
 
   final bool playAlarmSound;
   final bool playTickingSound;
+
+  /// Whether looping brown noise plays during running Pomodoro sessions.
+  final bool playAmbientNoise;
+
+  /// Ambient noise volume, always normalised to the `0.0 .. 1.0` range.
+  final double ambientVolume;
+
   final bool notifyOneMinuteLeft;
   final bool clearDoneDaily;
   final bool addNewTasksToTop;
@@ -197,6 +206,8 @@ class TimerSettings {
     double? volume,
     bool? playAlarmSound,
     bool? playTickingSound,
+    bool? playAmbientNoise,
+    double? ambientVolume,
     bool? notifyOneMinuteLeft,
     bool? clearDoneDaily,
     bool? addNewTasksToTop,
@@ -218,6 +229,9 @@ class TimerSettings {
       volume: (volume ?? this.volume).clamp(0.0, 1.0).toDouble(),
       playAlarmSound: playAlarmSound ?? this.playAlarmSound,
       playTickingSound: playTickingSound ?? this.playTickingSound,
+      playAmbientNoise: playAmbientNoise ?? this.playAmbientNoise,
+      ambientVolume:
+          (ambientVolume ?? this.ambientVolume).clamp(0.0, 1.0).toDouble(),
       notifyOneMinuteLeft: notifyOneMinuteLeft ?? this.notifyOneMinuteLeft,
       clearDoneDaily: clearDoneDaily ?? this.clearDoneDaily,
       addNewTasksToTop: addNewTasksToTop ?? this.addNewTasksToTop,
@@ -242,6 +256,8 @@ class TimerSettings {
         'volume': volume,
         'playAlarmSound': playAlarmSound,
         'playTickingSound': playTickingSound,
+        'playAmbientNoise': playAmbientNoise,
+        'ambientVolume': ambientVolume,
         'notifyOneMinuteLeft': notifyOneMinuteLeft,
         'clearDoneDaily': clearDoneDaily,
         'addNewTasksToTop': addNewTasksToTop,
@@ -269,6 +285,10 @@ class TimerSettings {
           .toDouble(),
       playAlarmSound: json['playAlarmSound'] as bool? ?? true,
       playTickingSound: json['playTickingSound'] as bool? ?? false,
+      playAmbientNoise: json['playAmbientNoise'] as bool? ?? false,
+      ambientVolume: ((json['ambientVolume'] as num?)?.toDouble() ?? 0.4)
+          .clamp(0.0, 1.0)
+          .toDouble(),
       notifyOneMinuteLeft: json['notifyOneMinuteLeft'] as bool? ?? false,
       clearDoneDaily: json['clearDoneDaily'] as bool? ?? true,
       addNewTasksToTop: json['addNewTasksToTop'] as bool? ?? true,
@@ -284,4 +304,70 @@ class TimerSettings {
       categories: _focusCategoriesFromJson(json['categories']),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TimerSettings &&
+        other.pomodoroMinutes == pomodoroMinutes &&
+        other.shortBreakMinutes == shortBreakMinutes &&
+        other.longBreakMinutes == longBreakMinutes &&
+        other.longBreakDelay == longBreakDelay &&
+        other.dailyGoal == dailyGoal &&
+        other.autoStartPomodoros == autoStartPomodoros &&
+        other.autoStartBreaks == autoStartBreaks &&
+        other.volume == volume &&
+        other.playAlarmSound == playAlarmSound &&
+        other.playTickingSound == playTickingSound &&
+        other.playAmbientNoise == playAmbientNoise &&
+        other.ambientVolume == ambientVolume &&
+        other.notifyOneMinuteLeft == notifyOneMinuteLeft &&
+        other.clearDoneDaily == clearDoneDaily &&
+        other.addNewTasksToTop == addNewTasksToTop &&
+        other.removeCompletedFromTodo == removeCompletedFromTodo &&
+        other.themePreference == themePreference &&
+        other.miniModeAlwaysOnTop == miniModeAlwaysOnTop &&
+        other.closeBehavior == closeBehavior &&
+        other.dayStartHour == dayStartHour &&
+        _focusCategoriesEqual(other.categories, categories);
+  }
+
+  @override
+  int get hashCode {
+    return Object.hashAll(<Object?>[
+      pomodoroMinutes,
+      shortBreakMinutes,
+      longBreakMinutes,
+      longBreakDelay,
+      dailyGoal,
+      autoStartPomodoros,
+      autoStartBreaks,
+      volume,
+      playAlarmSound,
+      playTickingSound,
+      playAmbientNoise,
+      ambientVolume,
+      notifyOneMinuteLeft,
+      clearDoneDaily,
+      addNewTasksToTop,
+      removeCompletedFromTodo,
+      themePreference,
+      miniModeAlwaysOnTop,
+      closeBehavior,
+      dayStartHour,
+      Object.hashAll(categories),
+    ]);
+  }
+}
+
+/// Element-wise equality for two persisted focus-category lists.
+bool _focusCategoriesEqual(List<FocusCategory> a, List<FocusCategory> b) {
+  if (a.length != b.length) {
+    return false;
+  }
+  for (int i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) {
+      return false;
+    }
+  }
+  return true;
 }
