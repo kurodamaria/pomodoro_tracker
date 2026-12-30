@@ -41,26 +41,28 @@ class TimerCard extends StatelessWidget {
             color: _phaseColor(phase),
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           ),
-          padding: const EdgeInsets.all(20),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             child: Stack(
               children: <Widget>[
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _buildTopBar(context),
-                    const SizedBox(height: 24),
-                    _buildBody(context),
-                    const SizedBox(height: 24),
-                    _buildControls(context),
-                    if (controller.runState == TimerRunState.running ||
-                        controller.runState ==
-                            TimerRunState.paused) ...<Widget>[
-                      const SizedBox(height: 20),
-                      _buildFooter(context),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      _buildTopBar(context),
+                      const SizedBox(height: 24),
+                      _buildBody(context),
+                      const SizedBox(height: 24),
+                      _buildControls(context),
+                      if (controller.runState == TimerRunState.running ||
+                          controller.runState ==
+                              TimerRunState.paused) ...<Widget>[
+                        const SizedBox(height: 20),
+                        _buildFooter(context),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
                 if (controller.runState != TimerRunState.idle)
                   Positioned(
