@@ -200,11 +200,51 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
-        // Size and position the child window.
-        MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
-                   rect.bottom - rect.top, TRUE);
+        if (size_move_in_progress_) {
+          // Coalesce child resizes during interactive drags (see header).
+          uint64_t now = GetTickCount64();
+          if (now - last_child_resize_ms_ >= 8) {
+            last_child_resize_ms_ = now;
+            MoveWindow(child_content_, rect.left, rect.top,
+                       rect.right - rect.left, rect.bottom - rect.top, TRUE);
+          } else if (!child_resize_scheduled_) {
+            child_resize_scheduled_ = true;
+            SetTimer(hwnd, kChildResizeTimerId, 8, nullptr);
+          }
+        } else {
+          // Size and position the child window.
+          MoveWindow(child_content_, rect.left, rect.top,
+                     rect.right - rect.left, rect.bottom - rect.top, TRUE);
+        }
       }
       return 0;
+    }
+
+    case WM_ENTERSIZEMOVE: {
+      size_move_in_progress_ = true;
+      return 0;
+    }
+
+    case WM_EXITSIZEMOVE: {
+      size_move_in_progress_ = false;
+      if (child_resize_scheduled_) {
+        KillTimer(hwnd, kChildResizeTimerId);
+        child_resize_scheduled_ = false;
+      }
+      last_child_resize_ms_ = 0;
+      ResizeChildContent(hwnd);
+      return 0;
+    }
+
+    case WM_TIMER: {
+      if (wparam == kChildResizeTimerId) {
+        KillTimer(hwnd, kChildResizeTimerId);
+        child_resize_scheduled_ = false;
+        last_child_resize_ms_ = GetTickCount64();
+        ResizeChildContent(hwnd);
+        return 0;
+      }
+      break;
     }
 
     case WM_ACTIVATE:
@@ -219,6 +259,15 @@ Win32Window::MessageHandler(HWND hwnd,
   }
 
   return DefWindowProc(window_handle_, message, wparam, lparam);
+}
+
+void Win32Window::ResizeChildContent(HWND hwnd) {
+  RECT rect = GetClientArea();
+  if (child_content_ != nullptr) {
+    MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
+               rect.bottom - rect.top, TRUE);
+  }
+  (void)hwnd;
 }
 
 void Win32Window::Destroy() {

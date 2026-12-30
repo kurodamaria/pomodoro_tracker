@@ -97,6 +97,19 @@ class Win32Window {
 
   // window handle for hosted content.
   HWND child_content_ = nullptr;
+
+  // Coalesces child-window resizes while the user interactively moves or
+  // resizes the window (modal size loop). High-frequency mice (1000 Hz)
+  // otherwise flood WM_SIZE, and every synchronous child resize kicks a
+  // swap-chain resize + relayout on the UI thread, making the window trail
+  // the cursor. Resizes are capped to ~125 Hz during drags; the final size
+  // is applied on WM_EXITSIZEMOVE.
+  void ResizeChildContent(HWND hwnd);
+
+  bool size_move_in_progress_ = false;
+  bool child_resize_scheduled_ = false;
+  uint64_t last_child_resize_ms_ = 0;
+  static constexpr UINT_PTR kChildResizeTimerId = 1;
 };
 
 #endif  // RUNNER_WIN32_WINDOW_H_
