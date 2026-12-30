@@ -12,12 +12,14 @@ import 'package:pomodoro_tracker/main.dart';
 import 'package:pomodoro_tracker/models/stats_models.dart';
 import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
+import 'package:pomodoro_tracker/screens/stats_screen.dart';
 import 'package:pomodoro_tracker/services/backup_service.dart';
 import 'package:pomodoro_tracker/services/desktop_notification_service.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/local_storage_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
 import 'package:pomodoro_tracker/services/tray_service.dart';
+import 'package:pomodoro_tracker/state/stats_controller.dart';
 import 'package:pomodoro_tracker/state/task_controller.dart';
 import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
@@ -1229,5 +1231,100 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Old task'), findsNothing);
+  });
+
+  group('Step 12 heatmap and category breakdown', () {
+    Future<void> pumpStats(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final StatsController stats = StatsController();
+      final DateTime now = DateTime.now();
+      stats.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        categoryId: 'deep',
+        completedAt: now.subtract(const Duration(hours: 3)),
+      );
+      stats.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        categoryId: 'deep',
+        completedAt: now.subtract(const Duration(hours: 5)),
+      );
+      stats.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        categoryId: 'personal',
+        completedAt: now.subtract(const Duration(days: 1, hours: 2)),
+      );
+      // Breaks must never reach the heatmap or the breakdown.
+      stats.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        categoryId: 'deep',
+        completedAt: now.subtract(const Duration(hours: 4)),
+      );
+      addTearDown(stats.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatsScreen(
+              statsController: stats,
+              dailyGoal: 4,
+              categories: const <FocusCategory>[
+                FocusCategory(
+                  id: 'deep',
+                  name: 'deep',
+                  colorValue: 0xFF7C3AED,
+                ),
+                FocusCategory.personal,
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('renders both cards at 1280x720 without overflow', (
+      WidgetTester tester,
+    ) async {
+      await pumpStats(tester, const Size(1280, 720));
+      expect(find.byKey(const ValueKey('stats_heatmap_card')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('stats_category_breakdown_card')),
+        findsOneWidget,
+      );
+      expect(find.text('By Category'), findsOneWidget);
+      expect(find.text('Focus Activity (12 Weeks)'), findsOneWidget);
+      // 84 keyed cells, one Tooltip per cell.
+      expect(
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Container && '${widget.key}'.contains('heatmap_cell_'),
+        ),
+        findsNWidgets(84),
+      );
+      final String todayKey = logicalDayKey(DateTime.now(), 0);
+      expect(find.byKey(Key('heatmap_cell_$todayKey')), findsOneWidget);
+      // deep = 50m of 75m total -> 67%; personal = 25m -> 33%.
+      expect(find.text('50m · 67%'), findsOneWidget);
+      expect(find.text('25m · 33%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders both cards at 260px without overflow', (
+      WidgetTester tester,
+    ) async {
+      await pumpStats(tester, const Size(260, 640));
+      expect(find.byKey(const ValueKey('stats_heatmap_card')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('stats_category_breakdown_card')),
+        findsOneWidget,
+      );
+      expect(find.text('50m · 67%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

@@ -1,5 +1,68 @@
 import 'timer_models.dart';
 
+/// A single logical day of the focus activity heatmap (Step 12).
+///
+/// [logicalDate] is the date-only value of the logical day and [dayKey] is
+/// its bucket key (identical rule to the controller's day keys), so the grid
+/// can label and key cells without re-deriving the rollover rule.
+class DailyFocusCell {
+  const DailyFocusCell({
+    required this.logicalDate,
+    required this.dayKey,
+    required this.minutes,
+    required this.pomodoros,
+  });
+
+  final DateTime logicalDate;
+  final String dayKey;
+  final int minutes;
+  final int pomodoros;
+
+  DailyFocusCell copyWith({
+    DateTime? logicalDate,
+    String? dayKey,
+    int? minutes,
+    int? pomodoros,
+  }) {
+    return DailyFocusCell(
+      logicalDate: logicalDate ?? this.logicalDate,
+      dayKey: dayKey ?? this.dayKey,
+      minutes: minutes ?? this.minutes,
+      pomodoros: pomodoros ?? this.pomodoros,
+    );
+  }
+}
+
+/// Focus minutes and pomodoro count for one category inside a reporting
+/// window, with its share of the window total (0..1).
+class CategoryFocusSummary {
+  const CategoryFocusSummary({
+    required this.categoryId,
+    required this.minutes,
+    required this.pomodoros,
+    required this.share,
+  });
+
+  final String categoryId;
+  final int minutes;
+  final int pomodoros;
+  final double share;
+
+  CategoryFocusSummary copyWith({
+    String? categoryId,
+    int? minutes,
+    int? pomodoros,
+    double? share,
+  }) {
+    return CategoryFocusSummary(
+      categoryId: categoryId ?? this.categoryId,
+      minutes: minutes ?? this.minutes,
+      pomodoros: pomodoros ?? this.pomodoros,
+      share: share ?? this.share,
+    );
+  }
+}
+
 /// Safely resolves a [TimerPhase] from its serialized [name].
 TimerPhase _timerPhaseFromName(String? name) {
   for (final TimerPhase value in TimerPhase.values) {

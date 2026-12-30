@@ -126,6 +126,10 @@ class _StatsScreenState extends State<StatsScreen> {
             .dailyFocusMinutesSeries(7, now: now);
         final List<PomodoroSessionRecord> records =
             widget.statsController.recentRecords;
+        final List<CategoryFocusSummary> breakdown = widget.statsController
+            .categoryBreakdownInLastDays(_range.days, now: now);
+        final List<DailyFocusCell> heatmap = widget.statsController
+            .focusHeatmapCells(now: now);
 
         return Center(
           child: ConstrainedBox(
@@ -137,12 +141,11 @@ class _StatsScreenState extends State<StatsScreen> {
                 children: <Widget>[
                   // Daily cards are always for the current logical day and the
                   // ongoing streak, so they sit outside the selectable range.
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                          child: _KpiCard(
+                  // Stacks below ~420px so narrow cards never wrap-overflow.
+                  LayoutBuilder(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          final Widget goalCard = _KpiCard(
                             title: "Today's Goal",
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,19 +161,34 @@ class _StatsScreenState extends State<StatsScreen> {
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _KpiCard(
+                          );
+                          final Widget streakCard = _KpiCard(
                             title: 'Current Streak',
                             child: _kpiValue(
                               '$streak ${streak == 1 ? 'day' : 'days'}',
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
+                          );
+                          if (constraints.maxWidth < 420) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                goalCard,
+                                const SizedBox(height: 12),
+                                streakCard,
+                              ],
+                            );
+                          }
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Expanded(child: goalCard),
+                                const SizedBox(width: 12),
+                                Expanded(child: streakCard),
+                              ],
+                            ),
+                          );
+                        },
                   ),
                   const SizedBox(height: 16),
                   // The range selector is scoped to the KPI row it controls;
@@ -211,35 +229,63 @@ class _StatsScreenState extends State<StatsScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                          child: _KpiCard(
+                  // Same narrow-stack rule as the daily cards above.
+                  LayoutBuilder(
+                    builder:
+                        (BuildContext context, BoxConstraints constraints) {
+                          final Widget focusCard = _KpiCard(
                             title: 'Focus Time',
-                            child: _kpiValue(_formatDuration(focusMinutes)),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _KpiCard(
+                            child: _kpiValue(formatFocusMinutes(focusMinutes)),
+                          );
+                          final Widget pomodorosCard = _KpiCard(
                             title: 'Pomodoros',
                             child: _kpiValue('$pomodoros'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _KpiCard(
+                          );
+                          final Widget avgCard = _KpiCard(
                             title: 'Daily Avg',
-                            child: _kpiValue(_formatDuration(dailyAvgMinutes)),
-                          ),
-                        ),
-                      ],
-                    ),
+                            child: _kpiValue(
+                              formatFocusMinutes(dailyAvgMinutes),
+                            ),
+                          );
+                          if (constraints.maxWidth < 420) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                focusCard,
+                                const SizedBox(height: 12),
+                                pomodorosCard,
+                                const SizedBox(height: 12),
+                                avgCard,
+                              ],
+                            );
+                          }
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Expanded(child: focusCard),
+                                const SizedBox(width: 12),
+                                Expanded(child: pomodorosCard),
+                                const SizedBox(width: 12),
+                                Expanded(child: avgCard),
+                              ],
+                            ),
+                          );
+                        },
+                  ),
+                  const SizedBox(height: 16),
+                  _CategoryBreakdownCard(
+                    key: const ValueKey('stats_category_breakdown_card'),
+                    summaries: breakdown,
+                    categories: widget.categories,
                   ),
                   const SizedBox(height: 16),
                   _ChartCard(series: series),
+                  const SizedBox(height: 16),
+                  _HeatmapCard(
+                    key: const ValueKey('stats_heatmap_card'),
+                    cells: heatmap,
+                  ),
                   const SizedBox(height: 16),
                   // The header stacks below ~420px so the export/clear actions
                   // can never push the title out of a narrow window.
@@ -314,13 +360,6 @@ class _StatsScreenState extends State<StatsScreen> {
         );
       },
     );
-  }
-
-  String _formatDuration(int minutes) {
-    if (minutes >= 60) {
-      return '${minutes ~/ 60}h ${minutes % 60}m';
-    }
-    return '${minutes}m';
   }
 
   Widget _kpiValue(String value) {
@@ -463,44 +502,327 @@ class _ChartCard extends StatelessWidget {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 130,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  for (final MapEntry<DateTime, int> entry in series)
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: <Widget>[
-                          Text(
-                            '${entry.value}m',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+            // Narrow windows get horizontally scrollable fixed-width
+            // columns so the value/weekday labels can never wrap-overflow;
+            // wide windows keep the stretched Expanded layout.
+            LayoutBuilder(
+              builder:
+                  (
+                    BuildContext context,
+                    BoxConstraints constraints,
+                  ) {
+                    final bool narrow = constraints.maxWidth < 420;
+                    final List<Widget> columns = <Widget>[
+                      for (final MapEntry<DateTime, int> entry in series)
+                        narrow
+                            ? SizedBox(
+                                width: 48,
+                                child: _chartColumn(entry, maxMinutes),
+                              )
+                            : Expanded(child: _chartColumn(entry, maxMinutes)),
+                    ];
+                    return SizedBox(
+                      height: 130,
+                      child: narrow
+                          ? SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: columns,
+                              ),
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: columns,
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            height: entry.value == 0 || maxMinutes == 0
-                                ? 0
-                                : ((entry.value / maxMinutes) * 72)
-                                      .clamp(4.0, 72.0)
-                                      .toDouble(),
-                            margin: const EdgeInsets.symmetric(horizontal: 6),
-                            decoration: BoxDecoration(
-                              color: AppTheme.brandCrimson,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _weekdayLabels[entry.key.weekday - 1],
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ],
+                    );
+                  },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chartColumn(MapEntry<DateTime, int> entry, int maxMinutes) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: <Widget>[
+        Text(
+          '${entry.value}m',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          height: entry.value == 0 || maxMinutes == 0
+              ? 0
+              : ((entry.value / maxMinutes) * 72).clamp(4.0, 72.0).toDouble(),
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: AppTheme.brandCrimson,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _weekdayLabels[entry.key.weekday - 1],
+          style: const TextStyle(fontSize: 11),
+        ),
+      ],
+    );
+  }
+}
+
+/// Human-readable focus duration: `45m` or `2h 5m`.
+String formatFocusMinutes(int minutes) {
+  if (minutes >= 60) {
+    return '${minutes ~/ 60}h ${minutes % 60}m';
+  }
+  return '${minutes}m';
+}
+
+/// Step 12: per-category focus breakdown for the active reporting window.
+class _CategoryBreakdownCard extends StatelessWidget {
+  const _CategoryBreakdownCard({
+    super.key,
+    required this.summaries,
+    required this.categories,
+  });
+
+  final List<CategoryFocusSummary> summaries;
+  final List<FocusCategory> categories;
+
+  /// Neutral gray for orphaned ids and the synthetic uncategorized bucket.
+  static const Color _neutral = Color(0xFF9E9E9E);
+
+  (String, Color) _resolve(String categoryId) {
+    if (categoryId == 'uncategorized') {
+      return ('Uncategorized', _neutral);
+    }
+    for (final FocusCategory category in categories) {
+      if (category.id == categoryId) {
+        return (category.name, Color(category.colorValue));
+      }
+    }
+    return (categoryId, _neutral);
+  }
+
+  Widget _row(
+    BuildContext context,
+    CategoryFocusSummary summary, {
+    required bool first,
+  }) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final (String name, Color color) = _resolve(summary.categoryId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (!first) const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Text(
+              '${formatFocusMinutes(summary.minutes)} · '
+              '${(summary.share * 100).round()}%',
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: LinearProgressIndicator(
+            value: summary.share.clamp(0.0, 1.0).toDouble(),
+            minHeight: 4,
+            backgroundColor: colors.onSurface.withValues(alpha: 0.08),
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'By Category',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            if (summaries.isEmpty)
+              Text(
+                'No focus sessions in this range yet.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                  color: colors.onSurface.withValues(alpha: 0.6),
+                ),
+              )
+            else
+              for (int i = 0; i < summaries.length; i++)
+                _row(context, summaries[i], first: i == 0),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Step 12: GitHub-style 12-week focus activity heatmap.
+class _HeatmapCard extends StatelessWidget {
+  const _HeatmapCard({super.key, required this.cells});
+
+  final List<DailyFocusCell> cells;
+
+  static const double _cellSize = 12;
+  static const double _gap = 3;
+
+  /// Five-level intensity: 0 is a theme-aware surface tint, 1..25 -> 0.25,
+  /// 26..50 -> 0.50, 51..100 -> 0.75, >100 -> 1.0 brand crimson alpha.
+  Color _intensity(BuildContext context, int minutes) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    if (minutes == 0) {
+      return colors.onSurface.withValues(alpha: 0.08);
+    }
+    final double alpha;
+    if (minutes <= 25) {
+      alpha = 0.25;
+    } else if (minutes <= 50) {
+      alpha = 0.5;
+    } else if (minutes <= 100) {
+      alpha = 0.75;
+    } else {
+      alpha = 1.0;
+    }
+    return AppTheme.brandCrimson.withValues(alpha: alpha);
+  }
+
+  Widget _heatmapCell(BuildContext context, DailyFocusCell cell) {
+    final DateTime date = cell.logicalDate;
+    final String label =
+        '${date.year.toString().padLeft(4, '0')}-'
+        '${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+    return Tooltip(
+      message:
+          '$label · ${cell.minutes}m · ${cell.pomodoros} '
+          '${cell.pomodoros == 1 ? 'pomodoro' : 'pomodoros'}',
+      child: Container(
+        key: Key('heatmap_cell_${cell.dayKey}'),
+        width: _cellSize,
+        height: _cellSize,
+        decoration: BoxDecoration(
+          color: _intensity(context, cell.minutes),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    const List<int> legendMinutes = <int>[0, 10, 35, 75, 150];
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // Wrap keeps the header intact at narrow widths.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: <Widget>[
+                const Text(
+                  'Focus Activity (12 Weeks)',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      'Less',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    for (final int minutes in legendMinutes) ...<Widget>[
+                      Container(
+                        width: 10,
+                        height: 10,
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                        decoration: BoxDecoration(
+                          color: _intensity(context, minutes),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 4),
+                    Text(
+                      'More',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Horizontal scroll so the grid never overflows at 260px/360px.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (int week = 0; week < 12; week++) ...<Widget>[
+                    if (week > 0) const SizedBox(width: _gap),
+                    Column(
+                      children: <Widget>[
+                        for (int row = 0; row < 7; row++) ...<Widget>[
+                          if (row > 0) const SizedBox(height: _gap),
+                          _heatmapCell(context, cells[week * 7 + row]),
+                        ],
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

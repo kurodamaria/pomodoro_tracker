@@ -204,6 +204,83 @@ class StatsController extends ChangeNotifier {
     ];
   }
 
+  /// GitHub-style focus activity grid: exactly `weeks * 7` logical-day
+  /// cells ordered oldest -> newest, ending on the logical day that
+  /// contains [now]. Pomodoro sessions only; breaks never count.
+  List<DailyFocusCell> focusHeatmapCells({int weeks = 12, DateTime? now}) {
+    if (weeks <= 0) {
+      return const <DailyFocusCell>[];
+    }
+    final DateTime base = _logicalDate(now ?? DateTime.now());
+    final int total = weeks * 7;
+    return <DailyFocusCell>[
+      for (int i = total - 1; i >= 0; i--) () {
+        final DateTime date = DateTime(base.year, base.month, base.day - i);
+        final String key = _keyForDate(date);
+        final Iterable<PomodoroSessionRecord> sessions = _pomodorosOnKey(key);
+        return DailyFocusCell(
+          logicalDate: date,
+          dayKey: key,
+          minutes: _focusMinutes(sessions),
+          pomodoros: sessions.length,
+        );
+      }(),
+    ];
+  }
+
+  /// Focus breakdown of pomodoro sessions within the last [days] logical
+  /// days (same window rule as [dailyAverageMinutesInLastDays]: Today = 1,
+  /// 7 Days = 7, 30 Days = 30). Groups by `categoryId ?? 'uncategorized'`,
+  /// sorts descending by minutes (tie-break ascending by categoryId), and
+  /// computes each category's share of the window total.
+  List<CategoryFocusSummary> categoryBreakdownInLastDays(
+    int days, {
+    DateTime? now,
+  }) {
+    if (days <= 0) {
+      return const <CategoryFocusSummary>[];
+    }
+    final Set<String> keys = _dayKeys(days, now);
+    final Map<String, List<PomodoroSessionRecord>> grouped =
+        <String, List<PomodoroSessionRecord>>{};
+    for (final PomodoroSessionRecord record in _records) {
+      if (record.phase != TimerPhase.pomodoro) {
+        continue;
+      }
+      if (!keys.contains(_keyForTimestamp(record.completedAt))) {
+        continue;
+      }
+      grouped
+          .putIfAbsent(
+            record.categoryId ?? 'uncategorized',
+            () => <PomodoroSessionRecord>[],
+          )
+          .add(record);
+    }
+    final int totalMinutes = grouped.values.fold<int>(
+      0,
+      (int sum, List<PomodoroSessionRecord> records) =>
+          sum + _focusMinutes(records),
+    );
+    return <CategoryFocusSummary>[
+      for (final MapEntry<String, List<PomodoroSessionRecord>> entry
+          in grouped.entries)
+        CategoryFocusSummary(
+          categoryId: entry.key,
+          minutes: _focusMinutes(entry.value),
+          pomodoros: entry.value.length,
+          share: totalMinutes > 0
+              ? _focusMinutes(entry.value) / totalMinutes
+              : 0.0,
+        ),
+    ]..sort((CategoryFocusSummary a, CategoryFocusSummary b) {
+        final int byMinutes = b.minutes.compareTo(a.minutes);
+        return byMinutes != 0
+            ? byMinutes
+            : a.categoryId.compareTo(b.categoryId);
+      });
+  }
+
   /// Serialises all records as CSV with RFC 4180 escaping.
   String toCsv() {
     final StringBuffer buffer = StringBuffer();

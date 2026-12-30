@@ -456,4 +456,193 @@ void main() {
       bare.dispose();
     });
   });
+
+  group('StatsController focus heatmap (step 12)', () {
+    test('focusHeatmapCells returns weeks*7 cells ending on logical today', () {
+      final StatsController controller = StatsController();
+      final DateTime now = DateTime(2026, 3, 10, 12);
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 30,
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+      // Same-day break: never counted in minutes or pomodoros.
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        completedAt: DateTime(2026, 3, 10, 10),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 1, 5, 8),
+      );
+
+      final List<DailyFocusCell> cells = controller.focusHeatmapCells(
+        weeks: 12,
+        now: now,
+      );
+      expect(cells.length, 84);
+      expect(cells.last.logicalDate, DateTime(2026, 3, 10));
+      expect(cells.last.dayKey, logicalDayKey(now, 0));
+      expect(cells.last.minutes, 55);
+      expect(cells.last.pomodoros, 2);
+      // Oldest-first ordering: the first cell is 83 days before the end.
+      expect(
+        cells.first.logicalDate,
+        DateTime(2026, 3, 10).subtract(const Duration(days: 83)),
+      );
+      final DailyFocusCell jan5 = cells.firstWhere(
+        (DailyFocusCell cell) => cell.dayKey == logicalDayKey(DateTime(2026, 1, 5), 0),
+      );
+      expect(jan5.minutes, 25);
+      expect(jan5.pomodoros, 1);
+      controller.dispose();
+    });
+
+    test('focusHeatmapCells respects the day start hour', () {
+      final StatsController controller = StatsController(dayStartHour: 6);
+      // 03:00 on March 10 belongs to the logical day of March 9.
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 3),
+      );
+      final List<DailyFocusCell> cells = controller.focusHeatmapCells(
+        weeks: 2,
+        now: DateTime(2026, 3, 10, 12),
+      );
+      expect(cells.length, 14);
+      expect(cells.last.logicalDate, DateTime(2026, 3, 10));
+      expect(cells.last.minutes, 0);
+      final DailyFocusCell mar9 = cells[cells.length - 2];
+      expect(mar9.logicalDate, DateTime(2026, 3, 9));
+      expect(mar9.minutes, 25);
+      controller.dispose();
+    });
+
+    test('focusHeatmapCells guards non-positive weeks', () {
+      final StatsController controller = StatsController();
+      expect(controller.focusHeatmapCells(weeks: 0), isEmpty);
+      expect(controller.focusHeatmapCells(weeks: -3), isEmpty);
+      controller.dispose();
+    });
+  });
+
+  group('StatsController category breakdown (step 12)', () {
+    test('sorts descending by minutes and shares sum to 1', () {
+      final StatsController controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 60,
+        categoryId: 'deep',
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 40,
+        categoryId: 'personal',
+        completedAt: DateTime(2026, 3, 9, 8),
+      );
+      // Break inside the window: ignored.
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 10,
+        categoryId: 'deep',
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+
+      final List<CategoryFocusSummary> breakdown =
+          controller.categoryBreakdownInLastDays(
+            7,
+            now: DateTime(2026, 3, 10, 12),
+          );
+      expect(breakdown.length, 2);
+      expect(breakdown[0].categoryId, 'deep');
+      expect(breakdown[0].minutes, 60);
+      expect(breakdown[0].pomodoros, 1);
+      expect(breakdown[1].categoryId, 'personal');
+      expect(breakdown[1].minutes, 40);
+      expect(
+        breakdown.fold<double>(0, (double s, CategoryFocusSummary c) => s + c.share),
+        closeTo(1.0, 1e-9),
+      );
+      expect(breakdown[0].share, closeTo(0.6, 1e-9));
+      controller.dispose();
+    });
+
+    test('tie-breaks equal minutes ascending by categoryId', () {
+      final StatsController controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        categoryId: 'b',
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        categoryId: 'a',
+        completedAt: DateTime(2026, 3, 10, 9),
+      );
+      final List<CategoryFocusSummary> breakdown =
+          controller.categoryBreakdownInLastDays(
+            7,
+            now: DateTime(2026, 3, 10, 12),
+          );
+      expect(
+        breakdown.map((CategoryFocusSummary c) => c.categoryId).toList(),
+        <String>['a', 'b'],
+      );
+      controller.dispose();
+    });
+
+    test('windows to logical days and buckets null categories', () {
+      final StatsController controller = StatsController();
+      // Outside the 7-day window ending 2026-03-10.
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 2, 1, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 5, 8),
+      );
+      controller.recordSession(
+        phase: TimerPhase.shortBreak,
+        durationMinutes: 5,
+        completedAt: DateTime(2026, 3, 5, 9),
+      );
+      final List<CategoryFocusSummary> breakdown =
+          controller.categoryBreakdownInLastDays(
+            7,
+            now: DateTime(2026, 3, 10, 12),
+          );
+      expect(breakdown.single.categoryId, 'uncategorized');
+      expect(breakdown.single.minutes, 25);
+      expect(breakdown.single.share, 1.0);
+      controller.dispose();
+    });
+
+    test('guards non-positive days and empty history', () {
+      final StatsController controller = StatsController();
+      expect(controller.categoryBreakdownInLastDays(0), isEmpty);
+      expect(controller.categoryBreakdownInLastDays(-1), isEmpty);
+      expect(
+        controller.categoryBreakdownInLastDays(
+          7,
+          now: DateTime(2026, 3, 10),
+        ),
+        isEmpty,
+      );
+      controller.dispose();
+    });
+  });
 }
