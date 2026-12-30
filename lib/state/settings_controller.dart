@@ -17,13 +17,18 @@ class SettingsController extends ChangeNotifier {
   TimerSettings _settings = const TimerSettings();
   String? _activeSchemeId = 'classic';
   bool _disposed = false;
+  bool _onboardingSeen = false;
 
   TimerSettings get settings => _settings;
   String? get activeSchemeId => _activeSchemeId;
 
+  /// Whether the first-run onboarding guide has already been dismissed.
+  bool get onboardingSeen => _onboardingSeen;
+
   /// Loads persisted settings, if any, then notifies listeners.
   Future<void> hydrate() async {
     final TimerSettings? stored = await _storage?.loadSettings();
+    final bool seen = await _storage?.loadOnboardingSeen() ?? false;
     if (_disposed) {
       return;
     }
@@ -31,6 +36,14 @@ class SettingsController extends ChangeNotifier {
       _settings = stored;
       _activeSchemeId = _matchingSchemeId(stored);
     }
+    _onboardingSeen = seen;
+    notifyListeners();
+  }
+
+  /// Records that the first-run guide has been shown or skipped.
+  Future<void> setOnboardingSeen(bool value) async {
+    _onboardingSeen = value;
+    unawaited(_storage?.saveOnboardingSeen(value));
     notifyListeners();
   }
 

@@ -10,12 +10,16 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     this.onTestNotification,
+    required this.onShowGuide,
   });
 
   final SettingsController controller;
 
   /// Invoked alongside the confirmation SnackBar when the test sound is sent.
   final VoidCallback? onTestNotification;
+
+  /// Re-opens the first-run onboarding guide.
+  final VoidCallback onShowGuide;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,7 @@ class SettingsScreen extends StatelessWidget {
                         _ApplicationTab(
                           controller: controller,
                           settings: settings,
+                          onShowGuide: onShowGuide,
                         ),
                       ],
                     ),
@@ -301,10 +306,15 @@ class _NotificationsTab extends StatelessWidget {
 }
 
 class _ApplicationTab extends StatelessWidget {
-  const _ApplicationTab({required this.controller, required this.settings});
+  const _ApplicationTab({
+    required this.controller,
+    required this.settings,
+    required this.onShowGuide,
+  });
 
   final SettingsController controller;
   final TimerSettings settings;
+  final VoidCallback onShowGuide;
 
   /// `0` -> `12:00 AM`, `13` -> `1:00 PM`, and so on.
   static String _formatHour(int hour24) {
@@ -439,6 +449,16 @@ class _ApplicationTab extends StatelessWidget {
           ),
         ),
         const Divider(height: 32),
+        const _SectionTitle('HELP'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const ValueKey<String>('show_guide_button'),
+            onPressed: onShowGuide,
+            child: const Text('Show first-run guide'),
+          ),
+        ),
+        const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(

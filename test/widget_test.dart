@@ -46,7 +46,11 @@ class _SpySoundService extends SoundService {
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    // The first-run guide is modal, so every test starts as if the guide was
+    // already dismissed; guide-specific tests re-seed an empty store.
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.onboardingSeenKey: true,
+    });
   });
 
   testWidgets('App shell renders and navigation switches views', (
@@ -245,6 +249,7 @@ void main() {
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.onboardingSeenKey: true,
       LocalStorageService.statsKey:
           '[{"id":"seed-1","completedAt":"2026-03-10T09:00:00.000",'
           '"durationMinutes":25,"phase":"pomodoro",'
@@ -689,6 +694,9 @@ void main() {
     );
     await tester.ensureVisible(categoryField);
     await tester.enterText(categoryField, 'research');
+    // Settle before tapping: the tooltip's surrogate box is only repositioned
+    // on the next frame, and a stale box makes the tap miss.
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add category'));
     await tester.pumpAndSettle();
 
@@ -862,5 +870,109 @@ void main() {
     final Slider updated = tester.widget<Slider>(sliderFinder);
     expect(updated.value, 0.7);
     expect(find.text('70%'), findsOneWidget);
+  });
+
+  testWidgets('First-run guide shows once and persists across launches', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    Future<void> pumpApp() => tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+
+    await pumpApp();
+    await tester.pumpAndSettle();
+
+    // A fresh install sees the guide immediately, on step one.
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('first_run_next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('first_run_next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3'), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsNothing);
+
+    // A fresh launch on the same (now-seen) store must not show it again.
+    await pumpApp();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsNothing);
+  });
+
+  testWidgets('First-run guide Skip persists the seen flag', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('first_run_skip')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsNothing);
+
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(LocalStorageService.onboardingSeenKey), isTrue);
+  });
+
+  testWidgets('Show first-run guide button reopens the guide', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.onboardingSeenKey: true,
+    });
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsNothing);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Application'));
+    await tester.pumpAndSettle();
+
+    final Finder showButton = find.byKey(
+      const ValueKey<String>('show_guide_button'),
+    );
+    // The HELP section sits at the bottom of a lazily-built ListView, so it
+    // has to be scrolled into existence before it can be tapped.
+    final Finder categoryField = find.ancestor(
+      of: find.text('New category'),
+      matching: find.byType(TextField),
+    );
+    final Finder tabScrollable = find
+        .ancestor(of: categoryField, matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(showButton, 300, scrollable: tabScrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(showButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
+    expect(find.text('Step 1 of 3'), findsOneWidget);
   });
 }

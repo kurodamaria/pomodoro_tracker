@@ -20,6 +20,7 @@ import 'state/stats_controller.dart';
 import 'state/task_controller.dart';
 import 'state/timer_controller.dart';
 import 'theme/app_theme.dart';
+import 'widgets/first_run_guide.dart';
 import 'widgets/mini_timer_view.dart';
 
 /// Which close action the user picked in the "ask" dialog.
@@ -189,6 +190,29 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _miniPinned = _settingsController.settings.miniModeAlwaysOnTop;
     _lastLogicalDay = await _storage.loadLastLogicalDay();
     await _checkDayRollover();
+    if (!mounted) {
+      return;
+    }
+    if (!_settingsController.onboardingSeen) {
+      unawaited(showFirstRunGuide());
+    }
+  }
+
+  /// Shows the three-step first-run guide and marks it seen when the user
+  /// completes or skips it. Safe to call repeatedly (Settings re-open).
+  Future<void> showFirstRunGuide() async {
+    final BuildContext? dialogContext = _navigatorKey.currentContext;
+    if (dialogContext == null || !dialogContext.mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: dialogContext,
+      barrierDismissible: false,
+      builder: (BuildContext context) => FirstRunGuideDialog(
+        onFinished: () => Navigator.of(context).pop(),
+      ),
+    );
+    await _settingsController.setOnboardingSeen(true);
   }
 
   /// Rolls counters over once the logical day changes, never interrupting an
@@ -662,6 +686,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
                   statsController: _statsController,
                   onTestNotification: _testNotification,
                   onToggleMiniMode: _toggleMiniMode,
+                  onShowGuide: showFirstRunGuide,
                 ),
         );
       },
@@ -679,6 +704,7 @@ class AppShell extends StatefulWidget {
     required this.statsController,
     required this.onTestNotification,
     required this.onToggleMiniMode,
+    required this.onShowGuide,
   });
 
   final SettingsController settingsController;
@@ -687,6 +713,9 @@ class AppShell extends StatefulWidget {
   final StatsController statsController;
   final VoidCallback onTestNotification;
   final VoidCallback onToggleMiniMode;
+
+  /// Re-opens the first-run guide from Settings > Application.
+  final VoidCallback onShowGuide;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -719,6 +748,7 @@ class _AppShellState extends State<AppShell> {
         return SettingsScreen(
           controller: widget.settingsController,
           onTestNotification: widget.onTestNotification,
+          onShowGuide: widget.onShowGuide,
         );
     }
   }

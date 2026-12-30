@@ -241,4 +241,17 @@ void main() {
     expect(legacy.copyWith(note: 'x').note, 'x');
     expect(legacy.copyWith(note: 'x').copyWith(clearNote: true).note, isNull);
   });
+
+  test('onboarding seen flag defaults false and round-trips', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final LocalStorageService storage = LocalStorageService();
+
+    expect(await storage.loadOnboardingSeen(), isFalse);
+
+    await storage.saveOnboardingSeen(true);
+    expect(await storage.loadOnboardingSeen(), isTrue);
+
+    await storage.saveOnboardingSeen(false);
+    expect(await storage.loadOnboardingSeen(), isFalse);
+  });
 }

@@ -16,6 +16,7 @@ class LocalStorageService {
   static const String tasksKey = 'pomodoro_tasks_v1';
   static const String statsKey = 'pomodoro_stats_v1';
   static const String lastLogicalDayKey = 'pomodoro_last_logical_day_v1';
+  static const String onboardingSeenKey = 'pomodoro_onboarding_seen_v1';
 
   Future<TimerSettings?> loadSettings() async {
     try {
@@ -53,6 +54,28 @@ class LocalStorageService {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString(lastLogicalDayKey, dayKey);
+    } catch (_) {
+      // Ignore persistence failures.
+    }
+  }
+
+  /// Whether the user has already seen the first-run onboarding guide.
+  ///
+  /// Missing or corrupt entries default to `false` so a fresh install (or a
+  /// wiped preference store) always shows the guide once.
+  Future<bool> loadOnboardingSeen() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(onboardingSeenKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> saveOnboardingSeen(bool seen) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(onboardingSeenKey, seen);
     } catch (_) {
       // Ignore persistence failures.
     }
