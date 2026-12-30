@@ -10,6 +10,7 @@ import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/services/desktop_notification_service.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
+import 'package:pomodoro_tracker/services/local_storage_service.dart';
 import 'package:pomodoro_tracker/services/sound_service.dart';
 import 'package:pomodoro_tracker/services/tray_service.dart';
 import 'package:pomodoro_tracker/state/task_controller.dart';
@@ -237,6 +238,59 @@ void main() {
 
     expect(find.text('25 : 00'), findsOneWidget);
     expect(find.text('START'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Session notes edit from Recent Sessions at 260px', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.statsKey:
+          '[{"id":"seed-1","completedAt":"2026-03-10T09:00:00.000",'
+          '"durationMinutes":25,"phase":"pomodoro",'
+          '"taskTitle":"Seed task","categoryId":"work"}]',
+    });
+    tester.view.physicalSize = const Size(260, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // At 260px the app bar switches to icon navigation.
+    await tester.tap(find.byTooltip('Stats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recent Sessions'), findsOneWidget);
+
+    // The seeded session starts without a note; the action reads "Add note".
+    final Finder editNote = find.byKey(const Key('edit_note_seed-1'));
+    await tester.ensureVisible(editNote);
+    await tester.tap(editNote);
+    await tester.pumpAndSettle();
+    expect(find.text('Session Note'), findsOneWidget);
+    expect(find.byTooltip('Add note'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('session_note_field')),
+      'Deep work, zero blockers',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    // The note renders under the session metadata...
+    expect(find.text('Deep work, zero blockers'), findsOneWidget);
+    // ...and the row's action flips to the edit-note icon.
+    expect(find.byTooltip('Edit note'), findsOneWidget);
+
+    // Zero overflow at a 260px-wide viewport.
     expect(tester.takeException(), isNull);
   });
 

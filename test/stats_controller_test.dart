@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pomodoro_tracker/models/stats_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
+import 'package:pomodoro_tracker/services/local_storage_service.dart';
 import 'package:pomodoro_tracker/state/stats_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('StatsController', () {
     test('recordSession appends records newest-first', () {
       final controller = StatsController();
@@ -66,10 +70,10 @@ void main() {
 
       expect(
         lines.first,
-        'id,completed_at,phase,duration_minutes,category,task_title',
+        'id,completed_at,phase,duration_minutes,category,task_title,note',
       );
       expect(lines.length, 2);
-      expect(lines[1], endsWith(',work,"Say ""hi"""'));
+      expect(lines[1], endsWith(',work,"Say ""hi""",'));
     });
 
     test('clearHistory removes every record', () {
@@ -334,6 +338,122 @@ void main() {
       expect(controller.dailyAverageMinutesInLastDays(0), 0);
 
       controller.dispose();
+    });
+  });
+
+  group('StatsController session notes', () {
+    test('updateSessionNote sets a trimmed note and persists it', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final StatsController controller = StatsController(
+        storage: LocalStorageService(),
+      );
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      final String sessionId = controller.recentRecords.single.id;
+
+      await controller.updateSessionNote(
+        sessionId,
+        '  Deep work, zero blockers  ',
+      );
+      expect(controller.recentRecords.single.note, 'Deep work, zero blockers');
+
+      // The trimmed note survives persistence.
+      await pumpEventQueue();
+      final List<PomodoroSessionRecord> stored =
+          await LocalStorageService().loadStats();
+      expect(stored.single.note, 'Deep work, zero blockers');
+
+      controller.dispose();
+    });
+
+    test('updateSessionNote clears on null and whitespace-only input', () async {
+      final StatsController controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      final String sessionId = controller.recentRecords.single.id;
+
+      await controller.updateSessionNote(sessionId, 'Ship it');
+      expect(controller.recentRecords.single.note, 'Ship it');
+
+      await controller.updateSessionNote(sessionId, null);
+      expect(controller.recentRecords.single.note, isNull);
+
+      await controller.updateSessionNote(sessionId, 'Again');
+      await controller.updateSessionNote(sessionId, '   ');
+      expect(controller.recentRecords.single.note, isNull);
+
+      controller.dispose();
+    });
+
+    test('updateSessionNote is a silent no-op for unknown session ids', () async {
+      final StatsController controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+
+      int notifications = 0;
+      controller.addListener(() => notifications++);
+      await controller.updateSessionNote('no-such-id', 'Hello');
+
+      expect(notifications, 0);
+      expect(controller.recentRecords.single.note, isNull);
+
+      controller.dispose();
+    });
+
+    test('toCsv appends the note column with RFC 4180 escaping', () async {
+      final StatsController controller = StatsController();
+      controller.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        taskTitle: 'Fixed "bug", part 2',
+        categoryId: 'work',
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      final String sessionId = controller.recentRecords.single.id;
+      await controller.updateSessionNote(sessionId, 'Ship it, fast');
+
+      final List<String> lines = controller.toCsv().trim().split('\n');
+      expect(
+        lines.first,
+        'id,completed_at,phase,duration_minutes,category,task_title,note',
+      );
+      // Commas and quotes force quoting; internal quotes are doubled.
+      expect(lines[1], endsWith(',"Fixed ""bug"", part 2","Ship it, fast"'));
+
+      // A newline inside a note stays inside one quoted cell.
+      final StatsController multiline = StatsController();
+      multiline.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      await multiline.updateSessionNote(
+        multiline.recentRecords.single.id,
+        'line1\nline2',
+      );
+      expect(multiline.toCsv(), contains(',"line1\nline2"\n'));
+
+      // Null notes and categories export as empty cells.
+      final StatsController bare = StatsController();
+      bare.recordSession(
+        phase: TimerPhase.pomodoro,
+        durationMinutes: 25,
+        completedAt: DateTime(2026, 3, 10, 8),
+      );
+      expect(bare.toCsv().trim().split('\n')[1], endsWith('25,,,'));
+
+      controller.dispose();
+      multiline.dispose();
+      bare.dispose();
     });
   });
 }

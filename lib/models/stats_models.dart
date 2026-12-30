@@ -23,6 +23,7 @@ class PomodoroSessionRecord {
     this.taskId,
     this.taskTitle,
     this.categoryId,
+    this.note,
   });
 
   final String id;
@@ -37,6 +38,9 @@ class PomodoroSessionRecord {
   /// Id of the [FocusCategory] the task carried when the session completed.
   final String? categoryId;
 
+  /// Optional reflection note captured after the session (Step 7b).
+  final String? note;
+
   PomodoroSessionRecord copyWith({
     String? id,
     DateTime? completedAt,
@@ -45,6 +49,8 @@ class PomodoroSessionRecord {
     String? taskId,
     String? taskTitle,
     String? categoryId,
+    String? note,
+    bool clearNote = false,
   }) {
     return PomodoroSessionRecord(
       id: id ?? this.id,
@@ -54,6 +60,7 @@ class PomodoroSessionRecord {
       taskId: taskId ?? this.taskId,
       taskTitle: taskTitle ?? this.taskTitle,
       categoryId: categoryId ?? this.categoryId,
+      note: clearNote ? null : (note ?? this.note),
     );
   }
 
@@ -65,9 +72,12 @@ class PomodoroSessionRecord {
         'taskId': taskId,
         'taskTitle': taskTitle,
         'categoryId': categoryId,
+        if (note != null) 'note': note,
       };
 
   factory PomodoroSessionRecord.fromJson(Map<String, dynamic> json) {
+    // A missing, null, or whitespace-only note all normalize to null.
+    final String? rawNote = (json['note'] as String?)?.trim();
     return PomodoroSessionRecord(
       id: json['id'] as String? ?? '',
       completedAt: DateTime.tryParse(json['completedAt'] as String? ?? '') ??
@@ -78,6 +88,7 @@ class PomodoroSessionRecord {
       taskTitle: json['taskTitle'] as String?,
       // Legacy files stored the closed enum under 'category'.
       categoryId: (json['categoryId'] ?? json['category']) as String?,
+      note: (rawNote == null || rawNote.isEmpty) ? null : rawNote,
     );
   }
 }

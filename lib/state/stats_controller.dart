@@ -81,6 +81,28 @@ class StatsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Sets or clears the reflection note of the session with [sessionId].
+  ///
+  /// Notes are trimmed; empty or whitespace-only input clears the note back
+  /// to null. An unknown [sessionId] is a silent no-op.
+  Future<void> updateSessionNote(String sessionId, String? note) async {
+    final String? trimmed = note?.trim();
+    final String? value =
+        (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    final int index = _records.indexWhere(
+      (PomodoroSessionRecord record) => record.id == sessionId,
+    );
+    if (index < 0) {
+      return;
+    }
+    _records[index] = _records[index].copyWith(
+      note: value,
+      clearNote: value == null,
+    );
+    _persist();
+    notifyListeners();
+  }
+
   /// Count of pomodoro sessions completed within the logical day that
   /// contains [date] (a day may start at a non-midnight hour).
   int pomodorosOnDate(DateTime date) {
@@ -172,23 +194,40 @@ class StatsController extends ChangeNotifier {
     ];
   }
 
-  /// Serialises all records as CSV with quote-escaped task titles.
+  /// Serialises all records as CSV with RFC 4180 escaping.
   String toCsv() {
     final StringBuffer buffer = StringBuffer();
     buffer.writeln(
-      'id,completed_at,phase,duration_minutes,category,task_title',
+      'id,completed_at,phase,duration_minutes,category,task_title,note',
     );
     for (final PomodoroSessionRecord record in _records) {
-      final String title = record.taskTitle == null
-          ? ''
-          : '"${record.taskTitle!.replaceAll('"', '""')}"';
       buffer.writeln(
         '${record.id},${record.completedAt.toIso8601String()},'
         '${record.phase.name},${record.durationMinutes},'
-        '${record.categoryId ?? ''},$title',
+        '${_csvField(record.categoryId)},'
+        '${_csvField(record.taskTitle)},'
+        '${_csvField(record.note)}',
       );
     }
     return buffer.toString();
+  }
+
+  /// RFC 4180 field escaping: null becomes an empty cell; values containing
+  /// a comma, double quote, CR, or LF are wrapped in double quotes with
+  /// internal quotes doubled.
+  String _csvField(String? value) {
+    if (value == null || value.isEmpty) {
+      return '';
+    }
+    final bool needsQuotes =
+        value.contains(',') ||
+        value.contains('"') ||
+        value.contains('\n') ||
+        value.contains('\r');
+    if (!needsQuotes) {
+      return value;
+    }
+    return '"${value.replaceAll('"', '""')}"';
   }
 
   /// Removes every recorded session.

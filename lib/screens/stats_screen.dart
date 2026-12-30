@@ -53,6 +53,22 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
+  /// Opens the Session Note dialog for [record] and persists the result.
+  ///
+  /// Cancel pops nothing and keeps the note as-is; Clear pops an empty
+  /// string, which the controller normalizes back to null.
+  Future<void> _openNoteDialog(PomodoroSessionRecord record) async {
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          _SessionNoteDialog(initialNote: record.note),
+    );
+    if (result == null) {
+      return;
+    }
+    await widget.statsController.updateSessionNote(record.id, result);
+  }
+
   String _formatDateTime(BuildContext context, DateTime dateTime) {
     final MaterialLocalizations localizations = MaterialLocalizations.of(
       context,
@@ -285,11 +301,11 @@ class _StatsScreenState extends State<StatsScreen> {
                   else
                     for (final PomodoroSessionRecord record in records)
                       _SessionTile(
+                        record: record,
                         phaseLabel: _phaseLabel(record.phase),
-                        title: record.taskTitle ?? 'Untitled session',
                         category: _categoryLabel(record.categoryId),
-                        durationMinutes: record.durationMinutes,
                         timestamp: _formatDateTime(context, record.completedAt),
+                        onEditNote: _openNoteDialog,
                       ),
                 ],
               ),
@@ -311,6 +327,69 @@ class _StatsScreenState extends State<StatsScreen> {
     return Text(
       value,
       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+/// Dialog for adding or editing the reflection note of one session.
+///
+/// The [TextEditingController] is owned by this state and disposed in
+/// [State.dispose], so the dialog's exit animation can never touch a
+/// controller that is already gone.
+class _SessionNoteDialog extends StatefulWidget {
+  const _SessionNoteDialog({required this.initialNote});
+
+  /// The session's existing note, or null when it has none yet.
+  final String? initialNote;
+
+  @override
+  State<_SessionNoteDialog> createState() => _SessionNoteDialogState();
+}
+
+class _SessionNoteDialogState extends State<_SessionNoteDialog> {
+  late final TextEditingController _noteController;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteController = TextEditingController(text: widget.initialNote ?? '');
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Session Note'),
+      content: TextField(
+        key: const Key('session_note_field'),
+        controller: _noteController,
+        autofocus: true,
+        maxLines: 3,
+        maxLength: 280,
+        decoration: const InputDecoration(
+          hintText: 'What went well? Any blockers?',
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        if (widget.initialNote != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text('Clear'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_noteController.text),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
@@ -434,28 +513,77 @@ class _ChartCard extends StatelessWidget {
 
 class _SessionTile extends StatelessWidget {
   const _SessionTile({
+    required this.record,
     required this.phaseLabel,
-    required this.title,
     required this.category,
-    required this.durationMinutes,
     required this.timestamp,
+    required this.onEditNote,
   });
 
+  final PomodoroSessionRecord record;
   final String phaseLabel;
-  final String title;
   final String category;
-  final int durationMinutes;
   final String timestamp;
+  final ValueChanged<PomodoroSessionRecord> onEditNote;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final String? note = record.note;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(title, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '$phaseLabel · $category · $durationMinutes min · $timestamp',
-          overflow: TextOverflow.ellipsis,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // Expanded keeps the text column from ever pushing the note
+            // action out of narrow layouts (260px / 360px).
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    record.taskTitle ?? 'Untitled session',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    '$phaseLabel · $category · ${record.durationMinutes} '
+                    'min · $timestamp',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  if (note != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        note,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurface.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: Key('edit_note_${record.id}'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                note == null ? Icons.note_add_outlined : Icons.edit_note,
+              ),
+              tooltip: note == null ? 'Add note' : 'Edit note',
+              onPressed: () => onEditNote(record),
+            ),
+          ],
         ),
       ),
     );

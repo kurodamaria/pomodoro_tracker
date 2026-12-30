@@ -170,4 +170,75 @@ void main() {
     expect(settings.playAmbientNoise, isFalse);
     expect(settings.ambientVolume, closeTo(0.4, 0.0001));
   });
+
+  test('session notes round-trip through storage', () async {
+    final LocalStorageService service = LocalStorageService();
+    final List<PomodoroSessionRecord> records = <PomodoroSessionRecord>[
+      PomodoroSessionRecord(
+        id: 'n1',
+        completedAt: DateTime(2026, 2, 3, 4, 5, 6),
+        durationMinutes: 25,
+        phase: TimerPhase.pomodoro,
+        note: 'Shipped 7b — deep work, zero blockers',
+      ),
+      PomodoroSessionRecord(
+        id: 'n2',
+        completedAt: DateTime(2026, 2, 3, 5, 5, 6),
+        durationMinutes: 5,
+        phase: TimerPhase.shortBreak,
+      ),
+    ];
+
+    // A null note is omitted from the serialized JSON entirely.
+    expect(records.first.toJson().containsKey('note'), isTrue);
+    expect(records.last.toJson().containsKey('note'), isFalse);
+
+    await service.saveStats(records);
+    final List<PomodoroSessionRecord> loaded = await service.loadStats();
+
+    expect(loaded.length, 2);
+    expect(loaded.first.note, 'Shipped 7b — deep work, zero blockers');
+    expect(loaded.last.note, isNull);
+  });
+
+  test('session notes normalize: missing, blank, and padded values', () {
+    // Legacy JSON without a 'note' key loads as null.
+    final PomodoroSessionRecord legacy = PomodoroSessionRecord.fromJson(
+      <String, dynamic>{
+        'id': 'old',
+        'completedAt': '2026-01-01T00:00:00.000',
+        'durationMinutes': 25,
+        'phase': 'pomodoro',
+      },
+    );
+    expect(legacy.note, isNull);
+
+    // Whitespace-only notes normalize to null.
+    final PomodoroSessionRecord blank = PomodoroSessionRecord.fromJson(
+      <String, dynamic>{
+        'id': 'b',
+        'completedAt': '2026-01-01T00:00:00.000',
+        'durationMinutes': 25,
+        'phase': 'pomodoro',
+        'note': '   \n ',
+      },
+    );
+    expect(blank.note, isNull);
+
+    // Real notes are trimmed on the way in.
+    final PomodoroSessionRecord padded = PomodoroSessionRecord.fromJson(
+      <String, dynamic>{
+        'id': 'p',
+        'completedAt': '2026-01-01T00:00:00.000',
+        'durationMinutes': 25,
+        'phase': 'pomodoro',
+        'note': '  Kept  ',
+      },
+    );
+    expect(padded.note, 'Kept');
+
+    // copyWith can set a note and clear it again.
+    expect(legacy.copyWith(note: 'x').note, 'x');
+    expect(legacy.copyWith(note: 'x').copyWith(clearNote: true).note, isNull);
+  });
 }
