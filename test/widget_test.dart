@@ -796,4 +796,49 @@ void main() {
     await tester.pump();
     expect(sound.events.last, 'stop');
   });
+
+  testWidgets('Ambient volume slider responds to a mouse drag', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: _SpySoundService(),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Notifications'));
+    await tester.pumpAndSettle();
+
+    final Finder ambientSwitch = find.byKey(const Key('ambient_noise_switch'));
+    await tester.ensureVisible(ambientSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(ambientSwitch);
+    await tester.pumpAndSettle();
+
+    // Drag the thumb from 40% to 70% of the track with a real pointer
+    // gesture; divisions=20 snaps the result to exactly 0.7.
+    final Finder sliderFinder = find.descendant(
+      of: find.byKey(const Key('ambient_volume_slider')),
+      matching: find.byType(Slider),
+    );
+    final Rect track = tester.getRect(sliderFinder);
+    final TestGesture gesture = await tester.startGesture(
+      Offset(track.left + track.width * 0.4, track.center.dy),
+    );
+    await tester.pump();
+    await gesture.moveTo(Offset(track.left + track.width * 0.7, track.center.dy));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final Slider updated = tester.widget<Slider>(sliderFinder);
+    expect(updated.value, 0.7);
+    expect(find.text('70%'), findsOneWidget);
+  });
 }
