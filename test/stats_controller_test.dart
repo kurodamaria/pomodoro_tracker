@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
 import 'package:pomodoro_tracker/state/stats_controller.dart';
 
@@ -58,7 +57,7 @@ void main() {
         phase: TimerPhase.pomodoro,
         durationMinutes: 25,
         taskTitle: 'Say "hi"',
-        category: TaskCategory.work,
+        categoryId: 'work',
         completedAt: DateTime(2026, 3, 10, 8),
       );
 

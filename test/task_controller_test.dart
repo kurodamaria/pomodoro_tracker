@@ -10,13 +10,13 @@ void main() {
 
       controller.addTask(title: '  First  ');
       controller.addTask(title: '   ');
-      controller.addTask(title: 'Second', category: TaskCategory.work);
+      controller.addTask(title: 'Second', categoryId: 'work');
 
       final List<PomodoroTask> tasks = controller.todayTasks;
       expect(tasks.length, 2);
       expect(tasks.first.title, 'Second');
       expect(tasks.last.title, 'First');
-      expect(tasks.last.category, TaskCategory.personal);
+      expect(tasks.last.categoryId, FocusCategory.personal.id);
     });
 
     test('incrementEstimate and decrementEstimate clamp at one', () {
@@ -81,15 +81,52 @@ void main() {
     test('setCategoryFilter narrows todayTasks', () {
       final controller = TaskController();
       controller.addTask(title: 'Personal');
-      controller.addTask(title: 'Work', category: TaskCategory.work);
+      controller.addTask(title: 'Work', categoryId: 'work');
 
-      controller.setCategoryFilter(TaskCategory.work);
+      controller.setCategoryFilter('work');
       expect(controller.todayTasks.length, 1);
-      expect(controller.todayTasks.single.category, TaskCategory.work);
-      expect(controller.countForCategory(TaskCategory.personal), 1);
+      expect(controller.todayTasks.single.categoryId, 'work');
+      expect(controller.countForCategory('personal'), 1);
 
       controller.setCategoryFilter(null);
       expect(controller.todayTasks.length, 2);
+    });
+
+    test('syncSettings reassigns orphaned tasks and clears stale filter', () {
+      final controller = TaskController();
+      controller.addTask(title: 'Orphan', categoryId: 'research');
+      controller.addTask(title: 'Known', categoryId: 'work');
+      final String orphanId = controller
+          .todayTasks.firstWhere((task) => task.title == 'Orphan')
+          .id;
+
+      // A stale filter on a category the settings no longer define.
+      controller.setCategoryFilter('research');
+      expect(controller.categoryFilter, 'research');
+      expect(controller.todayTasks.length, 1);
+
+      const TimerSettings settings = TimerSettings(
+        categories: <FocusCategory>[
+          FocusCategory(id: 'personal', name: 'personal', colorValue: 0xFF4C9195),
+          FocusCategory(id: 'work', name: 'work', colorValue: 0xFF457CA3),
+        ],
+      );
+      controller.syncSettings(settings);
+
+      // The stale filter is dropped and the orphan falls back to the first
+      // configured category, while known categories survive untouched.
+      expect(controller.categoryFilter, isNull);
+      expect(controller.todayTasks.length, 2);
+      expect(
+        controller.todayTasks.firstWhere((task) => task.id == orphanId)
+            .categoryId,
+        'personal',
+      );
+      expect(
+        controller.todayTasks.firstWhere((task) => task.title == 'Known')
+            .categoryId,
+        'work',
+      );
     });
 
     test('activeTask is the first uncompleted task in the today bucket', () {
@@ -162,17 +199,17 @@ void main() {
       controller.recordCompletedPomodoroOnActiveTask();
 
       controller.updateTask(created.id, title: '  Final  ',
-          category: TaskCategory.work);
+          categoryId: 'work');
 
       final PomodoroTask updated = controller.todayTasks.single;
       expect(updated.id, created.id);
       expect(updated.title, 'Final');
-      expect(updated.category, TaskCategory.work);
+      expect(updated.categoryId, 'work');
       expect(updated.estimatedPomodoros, 3);
       expect(updated.completedPomodoros, 1);
 
       controller.updateTask(created.id, title: '   ',
-          category: TaskCategory.personal);
+          categoryId: 'personal');
       expect(controller.todayTasks.single.title, 'Final');
     });
 

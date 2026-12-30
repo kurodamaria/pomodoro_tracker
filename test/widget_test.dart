@@ -393,7 +393,12 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: SchedulerDialog(taskController: tasks)),
+        home: Scaffold(
+          body: SchedulerDialog(
+            taskController: tasks,
+            categories: FocusCategory.defaults,
+          ),
+        ),
       ),
     );
 
@@ -557,6 +562,46 @@ void main() {
       taskController.dispose();
     },
   );
+
+  testWidgets('Adding a category in Settings updates the TODO filter chips', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(Tab, 'Application'));
+    await tester.pumpAndSettle();
+
+    // The category input is identified by its hint, never by index, so the
+    // test survives additions to the tab.
+    final Finder categoryField = find.ancestor(
+      of: find.text('New category'),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(categoryField);
+    await tester.enterText(categoryField, 'research');
+    await tester.tap(find.byTooltip('Add category'));
+    await tester.pumpAndSettle();
+
+    // The chip shows up in the Settings category list immediately.
+    expect(find.text('research'), findsOneWidget);
+
+    // And the TODO section filter chips pick the new category up too.
+    await tester.tap(find.widgetWithText(TextButton, 'Timer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('research'), findsWidgets);
+
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'desktop keyboard shortcuts work unguarded and are ignored while typing',

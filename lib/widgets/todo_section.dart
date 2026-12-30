@@ -12,10 +12,14 @@ class TodoSection extends StatefulWidget {
     super.key,
     required this.taskController,
     required this.timerController,
+    required this.categories,
   });
 
   final TaskController taskController;
   final TimerController timerController;
+
+  /// Configured focus categories driving dropdowns, badges, and filters.
+  final List<FocusCategory> categories;
 
   @override
   State<TodoSection> createState() => _TodoSectionState();
@@ -24,7 +28,29 @@ class TodoSection extends StatefulWidget {
 class _TodoSectionState extends State<TodoSection> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  TaskCategory _category = TaskCategory.personal;
+  String _category = FocusCategory.personal.id;
+
+  /// The selected category, falling back to the first configured one when
+  /// the selection was deleted.
+  String get _effectiveCategory {
+    for (final FocusCategory category in widget.categories) {
+      if (category.id == _category) {
+        return _category;
+      }
+    }
+    return widget.categories.first.id;
+  }
+
+  /// Resolves [id] to a configured category, or a neutral placeholder when
+  /// the id is stale (e.g. an unsynced orphan).
+  FocusCategory _resolveCategory(String id) {
+    for (final FocusCategory category in widget.categories) {
+      if (category.id == id) {
+        return category;
+      }
+    }
+    return FocusCategory(id: id, name: id, colorValue: 0xFF9E9E9E);
+  }
 
   @override
   void dispose() {
@@ -36,7 +62,7 @@ class _TodoSectionState extends State<TodoSection> {
   void _addTask() {
     widget.taskController.addTask(
       title: _textController.text,
-      category: _category,
+      categoryId: _effectiveCategory,
     );
     _textController.clear();
     _focusNode.requestFocus();
@@ -45,15 +71,21 @@ class _TodoSectionState extends State<TodoSection> {
   Future<void> _openScheduler() async {
     await showDialog<void>(
       context: context,
-      builder: (BuildContext context) =>
-          SchedulerDialog(taskController: widget.taskController),
+      builder: (BuildContext context) => SchedulerDialog(
+        taskController: widget.taskController,
+        categories: widget.categories,
+      ),
     );
   }
 
   Future<void> _editTask(PomodoroTask task) async {
     final TextEditingController titleController =
         TextEditingController(text: task.title);
-    TaskCategory selectedCategory = task.category;
+    String selectedCategory = task.categoryId;
+    if (!widget.categories
+        .any((FocusCategory category) => category.id == selectedCategory)) {
+      selectedCategory = widget.categories.first.id;
+    }
 
     final bool? saved = await showDialog<bool>(
       context: context,
@@ -72,10 +104,10 @@ class _TodoSectionState extends State<TodoSection> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  DropdownButton<TaskCategory>(
+                  DropdownButton<String>(
                     value: selectedCategory,
                     isExpanded: true,
-                    onChanged: (TaskCategory? value) {
+                    onChanged: (String? value) {
                       if (value != null) {
                         setDialogState(() => selectedCategory = value);
                       }
@@ -104,7 +136,7 @@ class _TodoSectionState extends State<TodoSection> {
       widget.taskController.updateTask(
         task.id,
         title: titleController.text,
-        category: selectedCategory,
+        categoryId: selectedCategory,
       );
     }
     titleController.dispose();
@@ -135,16 +167,13 @@ class _TodoSectionState extends State<TodoSection> {
     }
   }
 
-  List<DropdownMenuItem<TaskCategory>> _categoryItems() {
-    return const <DropdownMenuItem<TaskCategory>>[
-      DropdownMenuItem<TaskCategory>(
-        value: TaskCategory.personal,
-        child: Text('personal'),
-      ),
-      DropdownMenuItem<TaskCategory>(
-        value: TaskCategory.work,
-        child: Text('work'),
-      ),
+  List<DropdownMenuItem<String>> _categoryItems() {
+    return <DropdownMenuItem<String>>[
+      for (final FocusCategory category in widget.categories)
+        DropdownMenuItem<String>(
+          value: category.id,
+          child: Text(category.name),
+        ),
     ];
   }
 
@@ -213,12 +242,12 @@ class _TodoSectionState extends State<TodoSection> {
     );
   }
 
-  DropdownButton<TaskCategory> _categoryDropdown({required bool expanded}) {
-    return DropdownButton<TaskCategory>(
-      value: _category,
+  DropdownButton<String> _categoryDropdown({required bool expanded}) {
+    return DropdownButton<String>(
+      value: _effectiveCategory,
       isExpanded: expanded,
       underline: const SizedBox.shrink(),
-      onChanged: (TaskCategory? value) {
+      onChanged: (String? value) {
         if (value != null) {
           setState(() => _category = value);
         }
@@ -318,6 +347,7 @@ class _TodoSectionState extends State<TodoSection> {
   ) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final DateTime? finishTime = finishTimes[task.id];
+    final FocusCategory category = _resolveCategory(task.categoryId);
     return Padding(
       key: ValueKey<String>(task.id),
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -332,7 +362,7 @@ class _TodoSectionState extends State<TodoSection> {
             ),
           ),
           const SizedBox(width: 8),
-          _CategoryChip(category: task.category),
+          _CategoryChip(category: category),
           const SizedBox(width: 8),
           Expanded(
             child: Text(task.title, overflow: TextOverflow.ellipsis),
@@ -417,14 +447,14 @@ class _TodoSectionState extends State<TodoSection> {
               selected: widget.taskController.categoryFilter == null,
               onSelected: (_) => widget.taskController.setCategoryFilter(null),
             ),
-            for (final TaskCategory category in TaskCategory.values)
+            for (final FocusCategory category in widget.categories)
               ChoiceChip(
                 label: Text(
-                  '${category.name} · ${widget.taskController.countForCategory(category)}',
+                  '${category.name} · ${widget.taskController.countForCategory(category.id)}',
                 ),
-                selected: widget.taskController.categoryFilter == category,
+                selected: widget.taskController.categoryFilter == category.id,
                 onSelected: (_) =>
-                    widget.taskController.setCategoryFilter(category),
+                    widget.taskController.setCategoryFilter(category.id),
               ),
           ],
         ),
@@ -436,13 +466,11 @@ class _TodoSectionState extends State<TodoSection> {
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({required this.category});
 
-  final TaskCategory category;
+  final FocusCategory category;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = category == TaskCategory.work
-        ? AppTheme.longBreakBlue
-        : AppTheme.breakTeal;
+    final Color color = Color(category.colorValue);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(

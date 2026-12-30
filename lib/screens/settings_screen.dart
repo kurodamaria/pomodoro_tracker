@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/task_models.dart';
 import '../models/timer_models.dart';
 import '../state/settings_controller.dart';
 
@@ -377,6 +378,9 @@ class _ApplicationTab extends StatelessWidget {
           },
         ),
         const SizedBox(height: 24),
+        const _SectionTitle('CATEGORIES'),
+        _CategoriesSection(controller: controller),
+        const SizedBox(height: 24),
         const _SectionTitle('TASKS'),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -409,6 +413,109 @@ class _ApplicationTab extends StatelessWidget {
             onPressed: controller.resetToDefaults,
             child: const Text('Reset to defaults'),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Category management for the Application tab: color-dotted chips with
+/// delete actions, plus a compact add row with palette swatches.
+class _CategoriesSection extends StatefulWidget {
+  const _CategoriesSection({required this.controller});
+
+  final SettingsController controller;
+
+  @override
+  State<_CategoriesSection> createState() => _CategoriesSectionState();
+}
+
+class _CategoriesSectionState extends State<_CategoriesSection> {
+  final TextEditingController _nameController = TextEditingController();
+  int _selectedColor = FocusCategory.palette.first;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    widget.controller.addCategory(
+      name: _nameController.text,
+      colorValue: _selectedColor,
+    );
+    _nameController.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<FocusCategory> categories =
+        widget.controller.settings.categories;
+    final bool canDelete = categories.length > 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (final FocusCategory category in categories)
+              Chip(
+                avatar: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Color(category.colorValue),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                label: Text(category.name),
+                onDeleted:
+                    canDelete ? () => widget.controller.deleteCategory(category.id) : null,
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  hintText: 'New category',
+                  isDense: true,
+                ),
+                onSubmitted: (_) => _add(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            for (final int color in FocusCategory.palette)
+              GestureDetector(
+                onTap: () => setState(() => _selectedColor = color),
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  margin: const EdgeInsets.only(left: 4),
+                  decoration: BoxDecoration(
+                    color: Color(color),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _selectedColor == color
+                          ? Theme.of(context).colorScheme.onSurface
+                          : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+            IconButton(
+              onPressed: _add,
+              tooltip: 'Add category',
+              icon: const Icon(Icons.add),
+            ),
+          ],
         ),
       ],
     );

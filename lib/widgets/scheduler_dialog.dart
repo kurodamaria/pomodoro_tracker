@@ -6,9 +6,16 @@ import '../theme/app_theme.dart';
 
 /// Modal that surfaces the non-today buckets: inbox, tomorrow, week, later.
 class SchedulerDialog extends StatefulWidget {
-  const SchedulerDialog({super.key, required this.taskController});
+  const SchedulerDialog({
+    super.key,
+    required this.taskController,
+    required this.categories,
+  });
 
   final TaskController taskController;
+
+  /// Configured focus categories offered when filing a task.
+  final List<FocusCategory> categories;
 
   @override
   State<SchedulerDialog> createState() => _SchedulerDialogState();
@@ -55,6 +62,7 @@ class _SchedulerDialogState extends State<SchedulerDialog> {
                       _BucketTab(
                         taskController: widget.taskController,
                         bucket: bucket,
+                        categories: widget.categories,
                       ),
                   ],
                 ),
@@ -78,10 +86,15 @@ class _SchedulerDialogState extends State<SchedulerDialog> {
 }
 
 class _BucketTab extends StatefulWidget {
-  const _BucketTab({required this.taskController, required this.bucket});
+  const _BucketTab({
+    required this.taskController,
+    required this.bucket,
+    required this.categories,
+  });
 
   final TaskController taskController;
   final TaskBucket bucket;
+  final List<FocusCategory> categories;
 
   @override
   State<_BucketTab> createState() => _BucketTabState();
@@ -89,7 +102,27 @@ class _BucketTab extends StatefulWidget {
 
 class _BucketTabState extends State<_BucketTab> {
   final TextEditingController _textController = TextEditingController();
-  TaskCategory _category = TaskCategory.personal;
+  String _category = FocusCategory.personal.id;
+
+  /// The selected category, falling back to the first configured one when
+  /// the selection was deleted.
+  String get _effectiveCategory {
+    for (final FocusCategory category in widget.categories) {
+      if (category.id == _category) {
+        return _category;
+      }
+    }
+    return widget.categories.first.id;
+  }
+
+  String _categoryName(String id) {
+    for (final FocusCategory category in widget.categories) {
+      if (category.id == id) {
+        return category.name;
+      }
+    }
+    return id;
+  }
 
   @override
   void dispose() {
@@ -101,7 +134,7 @@ class _BucketTabState extends State<_BucketTab> {
     widget.taskController.addTask(
       title: _textController.text,
       bucket: widget.bucket,
-      category: _category,
+      categoryId: _effectiveCategory,
     );
     _textController.clear();
   }
@@ -120,23 +153,20 @@ class _BucketTabState extends State<_BucketTab> {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  DropdownButton<TaskCategory>(
-                    value: _category,
+                  DropdownButton<String>(
+                    value: _effectiveCategory,
                     underline: const SizedBox.shrink(),
-                    onChanged: (TaskCategory? value) {
+                    onChanged: (String? value) {
                       if (value != null) {
                         setState(() => _category = value);
                       }
                     },
-                    items: const <DropdownMenuItem<TaskCategory>>[
-                      DropdownMenuItem<TaskCategory>(
-                        value: TaskCategory.personal,
-                        child: Text('personal'),
-                      ),
-                      DropdownMenuItem<TaskCategory>(
-                        value: TaskCategory.work,
-                        child: Text('work'),
-                      ),
+                    items: <DropdownMenuItem<String>>[
+                      for (final FocusCategory category in widget.categories)
+                        DropdownMenuItem<String>(
+                          value: category.id,
+                          child: Text(category.name),
+                        ),
                     ],
                   ),
                   const SizedBox(width: 8),
@@ -171,7 +201,7 @@ class _BucketTabState extends State<_BucketTab> {
                               task.title,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: Text(task.category.name),
+                            subtitle: Text(_categoryName(task.categoryId)),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[

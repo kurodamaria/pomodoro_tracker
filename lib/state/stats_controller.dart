@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/stats_models.dart';
-import '../models/task_models.dart';
 import '../models/timer_models.dart';
 import '../services/local_storage_service.dart';
 
@@ -63,7 +62,7 @@ class StatsController extends ChangeNotifier {
     required int durationMinutes,
     String? taskId,
     String? taskTitle,
-    TaskCategory? category,
+    String? categoryId,
     DateTime? completedAt,
   }) {
     _idSeed += 1;
@@ -75,7 +74,7 @@ class StatsController extends ChangeNotifier {
         phase: phase,
         taskId: taskId,
         taskTitle: taskTitle,
-        category: category,
+        categoryId: categoryId,
       ),
     );
     _persist();
@@ -186,7 +185,7 @@ class StatsController extends ChangeNotifier {
       buffer.writeln(
         '${record.id},${record.completedAt.toIso8601String()},'
         '${record.phase.name},${record.durationMinutes},'
-        '${record.category?.name ?? ''},$title',
+        '${record.categoryId ?? ''},$title',
       );
     }
     return buffer.toString();

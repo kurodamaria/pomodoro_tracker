@@ -1,4 +1,3 @@
-import 'task_models.dart';
 import 'timer_models.dart';
 
 /// Safely resolves a [TimerPhase] from its serialized [name].
@@ -9,16 +8,6 @@ TimerPhase _timerPhaseFromName(String? name) {
     }
   }
   return TimerPhase.pomodoro;
-}
-
-/// Safely resolves a [TaskCategory] from its serialized [name].
-TaskCategory _taskCategoryFromName(String? name) {
-  for (final TaskCategory value in TaskCategory.values) {
-    if (value.name == name) {
-      return value;
-    }
-  }
-  return TaskCategory.personal;
 }
 
 /// A single, locally recorded focus interval.
@@ -33,7 +22,7 @@ class PomodoroSessionRecord {
     required this.phase,
     this.taskId,
     this.taskTitle,
-    this.category,
+    this.categoryId,
   });
 
   final String id;
@@ -44,7 +33,9 @@ class PomodoroSessionRecord {
   /// The task this session was tracked against, if any.
   final String? taskId;
   final String? taskTitle;
-  final TaskCategory? category;
+
+  /// Id of the [FocusCategory] the task carried when the session completed.
+  final String? categoryId;
 
   PomodoroSessionRecord copyWith({
     String? id,
@@ -53,7 +44,7 @@ class PomodoroSessionRecord {
     TimerPhase? phase,
     String? taskId,
     String? taskTitle,
-    TaskCategory? category,
+    String? categoryId,
   }) {
     return PomodoroSessionRecord(
       id: id ?? this.id,
@@ -62,7 +53,7 @@ class PomodoroSessionRecord {
       phase: phase ?? this.phase,
       taskId: taskId ?? this.taskId,
       taskTitle: taskTitle ?? this.taskTitle,
-      category: category ?? this.category,
+      categoryId: categoryId ?? this.categoryId,
     );
   }
 
@@ -73,11 +64,10 @@ class PomodoroSessionRecord {
         'phase': phase.name,
         'taskId': taskId,
         'taskTitle': taskTitle,
-        'category': category?.name,
+        'categoryId': categoryId,
       };
 
   factory PomodoroSessionRecord.fromJson(Map<String, dynamic> json) {
-    final String? categoryName = json['category'] as String?;
     return PomodoroSessionRecord(
       id: json['id'] as String? ?? '',
       completedAt: DateTime.tryParse(json['completedAt'] as String? ?? '') ??
@@ -86,9 +76,8 @@ class PomodoroSessionRecord {
       phase: _timerPhaseFromName(json['phase'] as String?),
       taskId: json['taskId'] as String?,
       taskTitle: json['taskTitle'] as String?,
-      category: categoryName == null
-          ? null
-          : _taskCategoryFromName(categoryName),
+      // Legacy files stored the closed enum under 'category'.
+      categoryId: (json['categoryId'] ?? json['category']) as String?,
     );
   }
 }

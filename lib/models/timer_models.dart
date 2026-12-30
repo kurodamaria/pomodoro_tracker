@@ -4,6 +4,8 @@
 /// authentication concerns.
 library;
 
+import 'task_models.dart';
+
 /// The three phases of a pomodoro interval cycle.
 enum TimerPhase { pomodoro, shortBreak, longBreak }
 
@@ -45,6 +47,21 @@ String logicalDayKey(DateTime now, int dayStartHour) {
   return '${shifted.year.toString().padLeft(4, '0')}-'
       '${shifted.month.toString().padLeft(2, '0')}-'
       '${shifted.day.toString().padLeft(2, '0')}';
+}
+
+/// Resolves persisted focus categories, falling back to the factory
+/// defaults when the entry is missing, malformed, or empty.
+List<FocusCategory> _focusCategoriesFromJson(Object? raw) {
+  if (raw is List) {
+    final List<FocusCategory> parsed = <FocusCategory>[
+      for (final Object? entry in raw)
+        if (entry is Map<String, dynamic>) FocusCategory.fromJson(entry),
+    ].where((FocusCategory category) => category.id.isNotEmpty).toList();
+    if (parsed.isNotEmpty) {
+      return parsed;
+    }
+  }
+  return FocusCategory.defaults;
 }
 
 /// A named, immutable timer configuration preset.
@@ -135,6 +152,7 @@ class TimerSettings {
     this.miniModeAlwaysOnTop = true,
     this.closeBehavior = CloseBehavior.ask,
     this.dayStartHour = 0,
+    this.categories = FocusCategory.defaults,
   });
 
   final int pomodoroMinutes;
@@ -165,6 +183,9 @@ class TimerSettings {
   /// Local hour (0..23) at which a new counting day begins.
   final int dayStartHour;
 
+  /// User-extensible focus categories available to tasks and stats.
+  final List<FocusCategory> categories;
+
   TimerSettings copyWith({
     int? pomodoroMinutes,
     int? shortBreakMinutes,
@@ -184,6 +205,7 @@ class TimerSettings {
     bool? miniModeAlwaysOnTop,
     CloseBehavior? closeBehavior,
     int? dayStartHour,
+    List<FocusCategory>? categories,
   }) {
     return TimerSettings(
       pomodoroMinutes: pomodoroMinutes ?? this.pomodoroMinutes,
@@ -205,6 +227,7 @@ class TimerSettings {
       miniModeAlwaysOnTop: miniModeAlwaysOnTop ?? this.miniModeAlwaysOnTop,
       closeBehavior: closeBehavior ?? this.closeBehavior,
       dayStartHour: (dayStartHour ?? this.dayStartHour).clamp(0, 23),
+      categories: categories ?? this.categories,
     );
   }
 
@@ -227,6 +250,9 @@ class TimerSettings {
         'miniModeAlwaysOnTop': miniModeAlwaysOnTop,
         'closeBehavior': closeBehavior.name,
         'dayStartHour': dayStartHour,
+        'categories': categories
+            .map((FocusCategory category) => category.toJson())
+            .toList(),
       };
 
   factory TimerSettings.fromJson(Map<String, dynamic> json) {
@@ -255,6 +281,7 @@ class TimerSettings {
           _closeBehaviorFromName(json['closeBehavior'] as String?),
       dayStartHour: ((json['dayStartHour'] as num?)?.toInt() ?? 0)
           .clamp(0, 23),
+      categories: _focusCategoriesFromJson(json['categories']),
     );
   }
 }

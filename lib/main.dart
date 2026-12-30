@@ -448,7 +448,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
       durationMinutes: durationMinutes,
       taskId: activeTask?.id,
       taskTitle: activeTask?.title,
-      category: activeTask?.category,
+      categoryId: activeTask?.categoryId,
     );
     if (phase == TimerPhase.pomodoro) {
       _taskController.recordCompletedPomodoroOnActiveTask();
@@ -682,6 +682,7 @@ class _AppShellState extends State<AppShell> {
         return HomeScreen(
           controller: widget.timerController,
           taskController: widget.taskController,
+          categories: widget.settingsController.settings.categories,
           onOpenSettings: () => _selectSection(2),
           onToggleMiniMode: widget.onToggleMiniMode,
         );
@@ -689,6 +690,7 @@ class _AppShellState extends State<AppShell> {
         return StatsScreen(
           statsController: widget.statsController,
           dailyGoal: widget.settingsController.settings.dailyGoal,
+          categories: widget.settingsController.settings.categories,
         );
       default:
         return SettingsScreen(

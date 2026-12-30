@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/stats_models.dart';
+import '../models/task_models.dart';
 import '../models/timer_models.dart';
 import '../state/stats_controller.dart';
 import '../theme/app_theme.dart';
@@ -24,10 +25,14 @@ class StatsScreen extends StatefulWidget {
     super.key,
     required this.statsController,
     required this.dailyGoal,
+    required this.categories,
   });
 
   final StatsController statsController;
   final int dailyGoal;
+
+  /// Configured focus categories used to label session records.
+  final List<FocusCategory> categories;
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -69,6 +74,20 @@ class _StatsScreenState extends State<StatsScreen> {
       case TimerPhase.longBreak:
         return 'Long Break';
     }
+  }
+
+  /// Resolves a record's category id to its configured name, falling back
+  /// to the raw id (or an em dash when the record carries no category).
+  String _categoryLabel(String? categoryId) {
+    if (categoryId == null) {
+      return '—';
+    }
+    for (final FocusCategory category in widget.categories) {
+      if (category.id == categoryId) {
+        return category.name;
+      }
+    }
+    return categoryId;
   }
 
   @override
@@ -268,7 +287,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       _SessionTile(
                         phaseLabel: _phaseLabel(record.phase),
                         title: record.taskTitle ?? 'Untitled session',
-                        category: record.category?.name ?? '—',
+                        category: _categoryLabel(record.categoryId),
                         durationMinutes: record.durationMinutes,
                         timestamp: _formatDateTime(context, record.completedAt),
                       ),

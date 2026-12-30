@@ -15,13 +15,13 @@ class TaskController extends ChangeNotifier {
 
   final LocalStorageService? _storage;
   final List<PomodoroTask> _tasks = <PomodoroTask>[];
-  TaskCategory? _categoryFilter;
+  String? _categoryFilter;
   bool _addNewTasksToTop = true;
   bool _removeCompletedFromTodo = true;
   int _idSeed = 0;
   bool _disposed = false;
 
-  TaskCategory? get categoryFilter => _categoryFilter;
+  String? get categoryFilter => _categoryFilter;
 
   /// Loads persisted tasks, if any, then notifies listeners.
   Future<void> hydrate() async {
@@ -50,7 +50,7 @@ class TaskController extends ChangeNotifier {
       if (_removeCompletedFromTodo && task.isCompleted) {
         return false;
       }
-      if (_categoryFilter != null && task.category != _categoryFilter) {
+      if (_categoryFilter != null && task.categoryId != _categoryFilter) {
         return false;
       }
       return true;
@@ -74,13 +74,13 @@ class TaskController extends ChangeNotifier {
     return null;
   }
 
-  /// Number of active today tasks in [category].
-  int countForCategory(TaskCategory category) {
+  /// Number of active today tasks tagged with [categoryId].
+  int countForCategory(String categoryId) {
     return _tasks
         .where((PomodoroTask task) =>
             task.bucket == TaskBucket.today &&
             !task.isCompleted &&
-            task.category == category)
+            task.categoryId == categoryId)
         .length;
   }
 
@@ -126,7 +126,7 @@ class TaskController extends ChangeNotifier {
   void addTask({
     required String title,
     TaskBucket bucket = TaskBucket.today,
-    TaskCategory category = TaskCategory.personal,
+    String categoryId = 'personal',
     int estimatedPomodoros = 1,
   }) {
     final String trimmed = title.trim();
@@ -138,7 +138,7 @@ class TaskController extends ChangeNotifier {
       id: _nextId(),
       title: trimmed,
       bucket: bucket,
-      category: category,
+      categoryId: categoryId,
       estimatedPomodoros: estimatedPomodoros < 1 ? 1 : estimatedPomodoros,
       createdAt: DateTime.now(),
     );
@@ -242,7 +242,7 @@ class TaskController extends ChangeNotifier {
   void updateTask(
     String id, {
     required String title,
-    required TaskCategory category,
+    required String categoryId,
   }) {
     final String trimmed = title.trim();
     if (trimmed.isEmpty) {
@@ -254,7 +254,7 @@ class TaskController extends ChangeNotifier {
     }
     _tasks[index] = _tasks[index].copyWith(
       title: trimmed,
-      category: category,
+      categoryId: categoryId,
     );
     _persist();
     notifyListeners();
@@ -284,7 +284,7 @@ class TaskController extends ChangeNotifier {
       id: _nextId(),
       title: task.title,
       bucket: task.bucket,
-      category: task.category,
+      categoryId: task.categoryId,
       estimatedPomodoros: second,
       createdAt: DateTime.now(),
     );
@@ -320,15 +320,40 @@ class TaskController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCategoryFilter(TaskCategory? category) {
+  void setCategoryFilter(String? category) {
     _categoryFilter = category;
     notifyListeners();
   }
 
   /// Applies persisted [TimerSettings] that affect task behaviour.
+  ///
+  /// Tasks tagged with a category that no longer exists are reassigned to
+  /// the first configured category, and a stale filter is cleared.
   void syncSettings(TimerSettings settings) {
     _addNewTasksToTop = settings.addNewTasksToTop;
     _removeCompletedFromTodo = settings.removeCompletedFromTodo;
+    final List<FocusCategory> categories = settings.categories.isEmpty
+        ? FocusCategory.defaults
+        : settings.categories;
+    final Set<String> validIds = categories
+        .map((FocusCategory category) => category.id)
+        .toSet();
+    bool changed = false;
+    for (int index = 0; index < _tasks.length; index += 1) {
+      final PomodoroTask task = _tasks[index];
+      if (!validIds.contains(task.categoryId)) {
+        _tasks[index] = task.copyWith(categoryId: categories.first.id);
+        changed = true;
+      }
+    }
+    final String? filter = _categoryFilter;
+    if (filter != null && !validIds.contains(filter)) {
+      _categoryFilter = null;
+      changed = true;
+    }
+    if (changed) {
+      _persist();
+    }
     notifyListeners();
   }
 
