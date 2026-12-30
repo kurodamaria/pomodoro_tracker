@@ -55,3 +55,11 @@ tool/snapshot_output.txt
 
 # Packaging output (portable ZIPs, setup exes, checksums)
 dist/
+
+# Live-gate evidence artifacts (screenshots, crops, toast logs)
+verify_*
+colortest.png
+toast_*.txt
+.jpg
+tool/click_test_notification.py
+tool/launch_verify8.ps1
