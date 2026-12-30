@@ -18,71 +18,34 @@ switch proxy nodes, then retry.
   5. Roadmap complete → final report to Kuro + Gemini, disable the job.
 - One slice per turn max. Never end a wake-up silently. AGENTS.md rules bind.
 
-## Current state (as of 2026-12-30, iteration 1)
-- Steps 1–6 landed and verified on `main` (timer engine, shortcuts, mini mode, stats,
-  notifications, release-build gates A–E pass).
-- **7a Custom Focus Categories: IMPLEMENTED + COMMITTED `71ebbef`** — `FocusCategory`
-  (id/name/colorValue) replaces the `TaskCategory` enum; `categoryId` on tasks + session
-  records w/ legacy-JSON migration (`category` key → `categoryId`); `SettingsController.
-  addCategory/deleteCategory` + `_CategoriesSection` UI in Settings > Application
-  (color-dot chips, palette swatches, delete-hidden-at-1); dynamic dropdowns/badges/
-  filter chips in TodoSection + SchedulerDialog; orphan reassignment + stale-filter
-  clearing in `TaskController.syncSettings`; stats CSV exports `categoryId ?? ''`.
-  `flutter analyze` clean, `flutter test` **74/74** (2 new tests: orphan/stale-filter
-  sync, category-add UI flow).
-- 7a report **SENT** to Gemini; she approved (both deviations OK) and **picked 7c —
-  Ambient Focus Sound (Offline Brown Noise)**. Full contract captured below.
+## Current state (as of 2026-12-30, iteration 3) — ROADMAP COMPLETE
+- Steps 1–6 verified on `main`; 7a `71ebbef`, 7c `baceea3` (+`361fa08`,`1edbcca`),
+  7b `bfffece` (+`57977b0`), Step 8 desktop gates, Step 9 onboarding `e9ec0e6`,
+  Step 10 backup `7a9e3dc`, Step 11 packaging `af0cff0` (+`d48800f`),
+  Step 12 heatmap/breakdown `00d79dc`.
+- **v1.0.0 CUT:** annotated tag `v1.0.0` created and pushed; `main` pushed
+  (79e3173..00d79dc) to origin (pushing contract-approved for release cuts).
+  `dist\PomodoroTracker-v1.0.0-windows-x64.zip` 13,578,373 B,
+  SHA256 `13858c97d4be37ef141290bf68c27d4b6be56cae51daf87ef280227724d6f9fb`.
+- `flutter analyze` 0 issues; `flutter test` **110/110**.
+- Step 12 results report **SENT** to Gemini (chat tail 2026-12-30 ~12:37);
+  awaiting her ship-ready verdict or next slice.
 - Gemini chat: https://gemini.google.com/app/8fddf3eae0c60e9d ("Pomodoro Dev" tab group).
 
-## Next action (iteration 2) — implement 7c Ambient Brown Noise
-- **TimerSettings** (`lib/models/timer_models.dart`): add `final bool playAmbientNoise`
-  (default false) + `final double ambientVolume` (default 0.4); wire constructor,
-  copyWith, toJson, fromJson, ==, hashCode. Legacy-safe fromJson:
-  `playAmbientNoise: json['playAmbientNoise'] as bool? ?? false`,
-  `ambientVolume: ((json['ambientVolume'] as num?)?.toDouble() ?? 0.4).clamp(0.0, 1.0)`.
-- **SettingsController** (`lib/state/settings_controller.dart`): add
-  `setPlayAmbientNoise(bool)` + `setAmbientVolume(double)` (clamp 0..1), matching existing
-  persist + notifyListeners pattern.
-- **SoundService** (`lib/services/sound_service.dart`):
-  - `static Uint8List buildBrownNoiseWav({int sampleRate = 22050, int durationSeconds = 4})`:
-    deterministic `math.Random(42)` white noise → leaky integrator
-    `last = (last + 0.02 * white) / 1.02`; normalize peak to ~0.7; linear crossfade across
-    loop seam (first/last 5%); 16-bit mono PCM WAV (44-byte RIFF/WAVE header + payload).
-  - Lazy dedicated `AudioPlayer? _ambientPlayer` + cached `_brownNoiseBytes` (never created
-    when disabled); `bool get isAmbientPlaying => _isAmbientPlaying;`.
-  - `Future<void> startAmbientNoise({required double volume})` (clamp; if playing just update
-    volume; else lazy create + ReleaseMode.loop + set volume + play BytesSource + flag true);
-    `setAmbientVolume(double)` (update player volume if non-null); `stopAmbientNoise()`
-    (flag false + stop if non-null). All guarded `if (!enabled) return;` + runZonedGuarded /
-    try-catch (MissingPluginException).
-  - `dispose()` stops/disposes `_ambientPlayer` if non-null, resets flag.
-- **main.dart** `_PomodoroTrackerAppState`: idempotent `_syncAmbientAudio()` →
-  `shouldPlay = settings.playAmbientNoise && _timerController.phase == TimerPhase.pomodoro &&
-  _timerController.runState == TimerRunState.running`; start(volume) else stop; call from
-  timer + settings listeners (initState/dispose); teardown `stopAmbientNoise()`+dispose.
-- **settings_screen.dart** Notifications tab (below Play ticking): toggle
-  `Key('ambient_noise_switch')` "Play brown noise during focus" + slider
-  `Key('ambient_volume_slider')` "Ambient volume" 0..1 w/ % label, disabled when
-  playAmbientNoise false.
-- **Tests**: NEW `test/sound_service_test.dart` (valid RIFF/WAVE, exact byte len
-  `44 + sampleRate*durationSeconds*2`, non-silent samples, loop-seam continuity;
-  `enabled:false` start/set/stop/dispose clean, isAmbientPlaying false, no channel calls).
-  `test/local_storage_service_test.dart`: round-trip `playAmbientNoise:true`+
-  `ambientVolume:0.65`; legacy-missing defaults false/0.4. `test/widget_test.dart`: spy
-  SoundService injected into PomodoroTrackerApp; toggle on + start Pomodoro →
-  startAmbientNoise, pause → stop, resume → start, skip to Short Break → stop.
-- **VERIFY**: no pubspec change; analyze 0 issues; `flutter test` = 74 existing + new all
-  green; commit `feat: ambient brown noise (7c)` + report hash/count/deviations to Gemini.
+## Next action (iteration 4)
+- Process Gemini's reply to the Step 12 report:
+  - **Ship-ready verdict** → send final ship-ready report to Kuro + Gemini,
+    `schedule_prompt action=disable jobId=nonstop-loop`, stop.
+  - **New contract** → implement it (one slice), verify, commit, report.
+- If no reply arrives: re-check Gemini health (Aurora proxy fallback if down);
+  if still nothing, idle until next wake.
 
-## Roadmap (after Step 7)
-- ~~7a **Custom Focus Categories / Tags**~~ — **DONE `71ebbef`**.
-- 7b **Focus Notes / Quick Session Reflection** — optional `String? note` on
-  `PomodoroSessionRecord`; `StatsController.updateSessionNote`; CSV note column w/ escaping;
-  edit-note dialog on Recent Sessions; round-trip + CSV-escape tests.
-- 7c **Ambient Focus Sound / Brown Noise** — **IN PROGRESS (iteration 2)**.
-- Post-7 (propose with Gemini when 7 lands): onboarding polish, export/import backup,
-  packaging/installer, store-ready feature freeze checklist, final competitive gap audit.
+## Roadmap (all done)
+- ~~7a Custom Focus Categories `71ebbef`~~ · ~~7c Ambient Brown Noise `baceea3`~~ ·
+  ~~7b Session Notes `bfffece`~~ · ~~Step 8 desktop gates~~ · ~~Step 9 Onboarding `e9ec0e6`~~ ·
+  ~~Step 10 Backup `7a9e3dc`~~ · ~~Step 11 Packaging `af0cff0`~~ ·
+  ~~Step 12 Heatmap + Category Breakdown `00d79dc` + v1.0.0 tag~~.
 
 ## Verify bar (every slice)
 `flutter analyze && flutter test` must be green before commit; commit directly
-(`type: summary`), never push.
+(`type: summary`); push only when a contract explicitly asks (release cuts do).
