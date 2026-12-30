@@ -1,12 +1,15 @@
 #include "win32_window.h"
 
-#include <commctrl.h>
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
 #include "resource.h"
 
 namespace {
+
+// Owner of the current child-window subclass; the manual subclass thunk has
+// no refData, so it resolves the Win32Window through this file-scope pointer.
+Win32Window* g_child_subclass_owner = nullptr;
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -272,27 +275,35 @@ void Win32Window::ResizeChildContent(HWND hwnd) {
 }
 
 // static
-LRESULT CALLBACK Win32Window::ChildSubProc(HWND const hwnd, UINT const message,
-                                           WPARAM const wparam,
-                                           LPARAM const lparam,
-                                           DWORD_PTR ref_data,
-                                           DWORD_PTR /*ref_data2*/) noexcept {
-  auto* self = reinterpret_cast<Win32Window*>(ref_data);
+LRESULT CALLBACK Win32Window::ChildWndProcThunk(HWND const hwnd,
+                                                UINT const message,
+                                                WPARAM const wparam,
+                                                LPARAM const lparam) noexcept {
+  auto* self = g_child_subclass_owner;
   // While the user interactively resizes/moves the window, a 1000 Hz mouse
   // floods the Flutter child with WM_MOUSEMOVE (the lagging window edge puts
   // the cursor back over the client area). The engine processes every move
   // and schedules a frame per move, which starves the modal size loop.
   // Drop moves during the drag; hover state is irrelevant mid-resize.
+  // Manual subclassing (GWLP_WNDPROC) instead of SetWindowSubclass: the
+  // Flutter engine subclasses the same child HWND, and comctl32's shared
+  // subclass table handed back a stale refData (crash at startup).
   if (self != nullptr && message == WM_MOUSEMOVE &&
       self->size_move_in_progress_) {
     return 0;
   }
-  return DefSubclassProc(hwnd, message, wparam, lparam);
+  if (self != nullptr && self->saved_child_proc_ != nullptr) {
+    return CallWindowProc(self->saved_child_proc_, hwnd, message, wparam,
+                          lparam);
+  }
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 void Win32Window::Destroy() {
-  if (child_content_ != nullptr) {
-    RemoveWindowSubclass(child_content_, Win32Window::ChildSubProc, 1);
+  if (child_content_ != nullptr && saved_child_proc_ != nullptr) {
+    SetWindowLongPtr(child_content_, GWLP_WNDPROC,
+                     reinterpret_cast<LONG_PTR>(saved_child_proc_));
+    saved_child_proc_ = nullptr;
   }
   OnDestroy();
 
@@ -313,8 +324,10 @@ Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
 void Win32Window::SetChildContent(HWND content) {
   child_content_ = content;
   SetParent(content, window_handle_);
-  SetWindowSubclass(content, Win32Window::ChildSubProc, 1,
-                    reinterpret_cast<DWORD_PTR>(this));
+  g_child_subclass_owner = this;
+  saved_child_proc_ = reinterpret_cast<WNDPROC>(SetWindowLongPtr(
+      content, GWLP_WNDPROC,
+      reinterpret_cast<LONG_PTR>(Win32Window::ChildWndProcThunk)));
   RECT frame = GetClientArea();
 
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
