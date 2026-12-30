@@ -292,6 +292,28 @@ void main() {
 
     // Zero overflow at a 260px-wide viewport.
     expect(tester.takeException(), isNull);
+
+    // Clear restores the session: the note disappears and the action
+    // flips back to the add-note affordance.
+    await tester.tap(find.byTooltip('Edit note'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Clear'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Deep work, zero blockers'), findsNothing);
+    expect(find.byTooltip('Add note'), findsOneWidget);
+
+    // Zero overflow at desktop and phone widths as well.
+    tester.view.physicalSize = const Size(1280, 720);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Stats range control is scoped to the summary cards', (
