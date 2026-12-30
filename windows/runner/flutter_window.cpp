@@ -53,11 +53,22 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
-    std::optional<LRESULT> result =
-        flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
-                                                      lparam);
-    if (result) {
-      return *result;
+    // A/B 2 (PT_AB2): while dragging, also skip HandleTopLevelWindowProc
+    // for size/move messages to isolate engine/plugin cost from the lag.
+    const bool skip_htp =
+        g_ab_skip_htp && size_move_in_progress() &&
+        (message == WM_SIZING || message == WM_SIZE ||
+         message == WM_WINDOWPOSCHANGING || message == WM_WINDOWPOSCHANGED ||
+         message == WM_MOUSEMOVE);
+    if (!skip_htp) {
+      const uint64_t t0 = TraceNowUs();
+      std::optional<LRESULT> result =
+          flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
+                                                        lparam);
+      TraceRecord(kTraceHtp, TraceNowUs() - t0);
+      if (result) {
+        return *result;
+      }
     }
   }
 

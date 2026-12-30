@@ -49,6 +49,9 @@ class Win32Window {
   // window properties. Returns nullptr if the window has been destroyed.
   HWND GetHandle();
 
+  // True while an interactive size/move drag owns the modal loop.
+  bool size_move_in_progress() const { return size_move_in_progress_; }
+
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
@@ -121,4 +124,21 @@ class Win32Window {
   static constexpr UINT_PTR kChildResizeTimerId = 1;
 };
 
+// Pseudo message ids for the in-memory resize trace (see win32_window.cpp).
+enum : UINT {
+  kTraceHtp = 0x1001,           // HandleTopLevelWindowProc (engine + plugins)
+  kTraceChildMove = 0x1002,     // MoveWindow on the Flutter child HWND
+  kTraceDefProc = 0x1003,       // DefWindowProc in the top-level handler
+  kTraceChildOrigProc = 0x1004, // previous child window proc (engine)
+};
+
+// A/B switches for resize-lag isolation (env PT_AB1 / PT_AB2).
+extern bool g_ab_freeze_child;
+extern bool g_ab_skip_htp;
+
+// In-memory QPC trace hooks (implemented in win32_window.cpp).
+uint64_t TraceNowUs();
+void TraceRecord(UINT msg, uint64_t dur_us);
+
 #endif  // RUNNER_WIN32_WINDOW_H_
+
