@@ -2,6 +2,8 @@
 
 #include <optional>
 
+#include <flutter/standard_method_codec.h>
+
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -26,6 +28,43 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  // Backdrop sync: Dart invokes "setBackgroundColor" with an 0xAARRGGBB int;
+  // convert to COLORREF and repaint the parent window's background brush.
+  backdrop_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "pomodoro_tracker/window_backdrop",
+          &flutter::StandardMethodCodec::GetInstance());
+  backdrop_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setBackgroundColor") {
+          result->Success();
+          return;
+        }
+        const flutter::EncodableValue* value = call.arguments();
+        if (value == nullptr) {
+          result->Success();
+          return;
+        }
+        int64_t argb = 0;
+        if (const auto* as_i64 = std::get_if<int64_t>(value)) {
+          argb = *as_i64;
+        } else if (const auto* as_i32 = std::get_if<int32_t>(value)) {
+          argb = *as_i32;
+        } else if (const auto* as_f64 = std::get_if<double>(value)) {
+          argb = static_cast<int64_t>(*as_f64);
+        } else {
+          result->Success();
+          return;
+        }
+        const COLORREF color =
+            RGB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+        SetBackgroundColor(color);
+        result->Success();
+      });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -53,22 +92,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
-    // A/B 2 (PT_AB2): while dragging, also skip HandleTopLevelWindowProc
-    // for size/move messages to isolate engine/plugin cost from the lag.
-    const bool skip_htp =
-        g_ab_skip_htp && size_move_in_progress() &&
-        (message == WM_SIZING || message == WM_SIZE ||
-         message == WM_WINDOWPOSCHANGING || message == WM_WINDOWPOSCHANGED ||
-         message == WM_MOUSEMOVE);
-    if (!skip_htp) {
-      const uint64_t t0 = TraceNowUs();
-      std::optional<LRESULT> result =
-          flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
-                                                        lparam);
-      TraceRecord(kTraceHtp, TraceNowUs() - t0);
-      if (result) {
-        return *result;
-      }
+    std::optional<LRESULT> result =
+        flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
+                                                      lparam);
+    if (result) {
+      return *result;
     }
   }
 

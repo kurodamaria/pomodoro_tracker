@@ -165,6 +165,25 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   Future<void> _initWindow() async {
     await _windowService.initialize(listener: this);
     _updateWindowTitle();
+    _syncBackdrop();
+  }
+
+  /// Pushes the resolved scaffold color to the runner's parent window so the
+  /// resize gutter exposed during interactive drags matches the app
+  /// background (no black/white flash). Called on init, on every settings
+  /// change, and whenever the OS brightness changes under ThemeMode.system.
+  void _syncBackdrop() {
+    final bool useDark = switch (_themeMode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark,
+    };
+    final Color color = useDark
+        ? AppTheme.dark().scaffoldBackgroundColor
+        : AppTheme.light().scaffoldBackgroundColor;
+    _windowService.setBackdropColor(color);
   }
 
   void _updateWindowTitle() {
@@ -258,6 +277,11 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
       _timerController.syncWithClock();
       _checkDayRollover();
     }
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    _syncBackdrop();
   }
 
   @override
@@ -662,6 +686,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     _timerController.updateSettings(_settingsController.settings);
     _taskController.syncSettings(_settingsController.settings);
     _statsController.syncSettings(_settingsController.settings);
+    _syncBackdrop();
   }
 
   /// Starts or stops the ambient brown-noise loop to match the timer state.

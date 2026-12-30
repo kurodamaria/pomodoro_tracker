@@ -50,7 +50,12 @@ class Win32Window {
   HWND GetHandle();
 
   // True while an interactive size/move drag owns the modal loop.
-  bool size_move_in_progress() const { return size_move_in_progress_; }
+  bool in_size_move() const { return in_size_move_; }
+
+  // Swaps the parent window's background brush (visible in the resize gutter
+  // while the Flutter child lags behind the cursor) and invalidates the
+  // window so the exposed area repaints immediately.
+  void SetBackgroundColor(COLORREF color);
 
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
@@ -114,31 +119,28 @@ class Win32Window {
   // resizes the window (modal size loop). High-frequency mice (1000 Hz)
   // otherwise flood WM_SIZE, and every synchronous child resize kicks a
   // swap-chain resize + relayout on the UI thread, making the window trail
-  // the cursor. Resizes are capped to ~125 Hz during drags; the final size
-  // is applied on WM_EXITSIZEMOVE.
+  // the cursor. Resizes are capped to ~20 Hz during drags (measured: each
+  // child resize costs ~26 ms of UI-thread work; 32 Hz saturated the thread
+  // at ~83%); the final size is applied on WM_EXITSIZEMOVE.
   void ResizeChildContent(HWND hwnd);
 
-  bool size_move_in_progress_ = false;
+  // Child resizes during interactive drags are coalesced to this interval.
+  // Measured knee: each resize costs ~26 ms of UI-thread work, so rates above
+  // ~30 Hz saturate the modal loop (runaway backlog) while rates below ~8 Hz
+  // make the live content look slideshow-like; 50 ms (20 Hz ceiling) keeps
+  // the duty cycle under ~55% while staying visually smooth.
+  static constexpr UINT kInteractiveResizeIntervalMs = 50;
+
+  bool in_size_move_ = false;
   bool child_resize_scheduled_ = false;
   uint64_t last_child_resize_ms_ = 0;
   static constexpr UINT_PTR kChildResizeTimerId = 1;
+
+  // Parent background brush matching the app scaffold color; fills the
+  // resize gutter exposed while the child window lags behind the cursor.
+  // Owned by this window; deleted in Destroy().
+  HBRUSH background_brush_ = nullptr;
 };
-
-// Pseudo message ids for the in-memory resize trace (see win32_window.cpp).
-enum : UINT {
-  kTraceHtp = 0x1001,           // HandleTopLevelWindowProc (engine + plugins)
-  kTraceChildMove = 0x1002,     // MoveWindow on the Flutter child HWND
-  kTraceDefProc = 0x1003,       // DefWindowProc in the top-level handler
-  kTraceChildOrigProc = 0x1004, // previous child window proc (engine)
-};
-
-// A/B switches for resize-lag isolation (env PT_AB1 / PT_AB2).
-extern bool g_ab_freeze_child;
-extern bool g_ab_skip_htp;
-
-// In-memory QPC trace hooks (implemented in win32_window.cpp).
-uint64_t TraceNowUs();
-void TraceRecord(UINT msg, uint64_t dur_us);
 
 #endif  // RUNNER_WIN32_WINDOW_H_
 

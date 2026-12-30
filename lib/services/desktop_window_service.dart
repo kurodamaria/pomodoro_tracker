@@ -2,7 +2,8 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/widgets.dart' show Color, Size;
 import 'package:window_manager/legacy.dart';
 
 /// Thin, defensive wrapper around `window_manager` for desktop behavior.
@@ -13,6 +14,11 @@ class DesktopWindowService {
 
   /// When false, the service never touches the platform (used by tests).
   final bool enabled;
+
+  /// Runner-side channel (see FlutterWindow::OnCreate) that repaints the
+  /// parent window's resize gutter with the app's scaffold color.
+  static const MethodChannel _backdropChannel =
+      MethodChannel('pomodoro_tracker/window_backdrop');
 
   Size? _savedNormalSize;
 
@@ -68,6 +74,23 @@ class DesktopWindowService {
     }
     try {
       await windowManager.setAlwaysOnTop(value);
+    } catch (_) {
+      // Ignore.
+    }
+  }
+
+  /// Pushes [color] (the resolved scaffold color) to the runner so the area
+  /// transiently exposed during interactive window resizes matches the app
+  /// background instead of flashing black or white. No-op when unsupported.
+  Future<void> setBackdropColor(Color color) async {
+    if (!isSupported) {
+      return;
+    }
+    try {
+      await _backdropChannel.invokeMethod<void>(
+        'setBackgroundColor',
+        color.toARGB32(),
+      );
     } catch (_) {
       // Ignore.
     }

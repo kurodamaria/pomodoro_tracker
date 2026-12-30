@@ -1,12 +1,3 @@
-#define _CRT_SECURE_NO_WARNINGS 1  // std::getenv for PT_AB1/PT_AB2 probes
-
-#include <algorithm>
-#include <cstdlib>
-#include <fstream>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
 #include "win32_window.h"
 
 #include <dwmapi.h>
@@ -14,17 +5,13 @@
 
 #include "resource.h"
 
-// A/B switches for resize-lag isolation (Gemini probe 3). PT_AB1 freezes the
-// Flutter child during interactive drags; PT_AB2 additionally skips
-// HandleTopLevelWindowProc for size/move messages while dragging.
-bool g_ab_freeze_child = std::getenv("PT_AB1") != nullptr;
-bool g_ab_skip_htp = std::getenv("PT_AB2") != nullptr;
-
 namespace {
 
 // Owner of the current child-window subclass; the manual subclass thunk has
 // no refData, so it resolves the Win32Window through this file-scope pointer.
 Win32Window* g_child_subclass_owner = nullptr;
+
+}  // namespace
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -48,76 +35,21 @@ constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme"
 // The number of Win32Window objects that currently exist.
 static int g_active_window_count = 0;
 
+/// Reads the OS light/dark theme preference (AppsUseLightTheme).
+///
+/// Returns true when the user prefers light mode; a missing or unreadable
+/// value counts as light, matching Windows' own default.
+bool SystemPrefersLightTheme() {
+  DWORD light_mode = 1;
+  DWORD light_mode_size = sizeof(light_mode);
+  LSTATUS result = RegGetValue(
+      HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
+      kGetPreferredBrightnessRegValue, RRF_RT_REG_DWORD, nullptr,
+      &light_mode, &light_mode_size);
+  return result != ERROR_SUCCESS || light_mode != 0;
+}
+
 namespace {
-
-// In-memory QPC message trace (Gemini probe 2). Per-message counts and
-// durations between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE, dumped to
-// %TEMP%\pomodoro_resize_trace.txt once per drag (no I/O during the drag).
-struct TraceStat {
-  uint64_t count = 0;
-  uint64_t total_us = 0;
-  uint64_t max_us = 0;
-  std::vector<uint32_t> samples_us;
-};
-
-struct Trace {
-  static constexpr size_t kMaxSamples = 100000;
-  std::unordered_map<UINT, TraceStat> stats;
-  LARGE_INTEGER freq {};
-  uint64_t drag_start_us = 0;
-
-  Trace() { QueryPerformanceFrequency(&freq); }
-
-  uint64_t NowUs() const {
-    LARGE_INTEGER li;
-    QueryPerformanceCounter(&li);
-    return static_cast<uint64_t>(li.QuadPart * 1000000 / freq.QuadPart);
-  }
-
-  void Record(UINT msg, uint64_t dur_us) {
-    TraceStat& s = stats[msg];
-    s.count++;
-    s.total_us += dur_us;
-    if (dur_us > s.max_us) s.max_us = dur_us;
-    if (s.samples_us.size() < kMaxSamples) {
-      s.samples_us.push_back(static_cast<uint32_t>(dur_us));
-    }
-  }
-
-  void Clear() {
-    stats.clear();
-    drag_start_us = NowUs();
-  }
-
-  void Dump() const {
-    const char* temp = std::getenv("TEMP");
-    if (temp == nullptr) temp = std::getenv("TMP");
-    if (temp == nullptr) return;
-    std::ofstream out(std::string(temp) + "\\pomodoro_resize_trace.txt",
-                      std::ios::trunc);
-    if (!out) return;
-    const uint64_t drag_ms = (NowUs() - drag_start_us) / 1000;
-    out << "RESIZE_TRACE v1 ab1=" << (g_ab_freeze_child ? 1 : 0)
-        << " ab2=" << (g_ab_skip_htp ? 1 : 0) << "\n"
-        << "drag_duration_ms=" << drag_ms << "\n";
-    for (const auto& [msg, s] : stats) {
-      std::vector<uint32_t> sorted = s.samples_us;
-      std::sort(sorted.begin(), sorted.end());
-      const uint64_t p95 = sorted.empty()
-                               ? 0
-                               : sorted[sorted.size() * 95 / 100];
-      out << "msg=0x" << std::hex << msg << std::dec << " count=" << s.count
-          << " total_ms=" << (s.total_us / 1000)
-          << " avg_ms=" << (s.count ? (s.total_us / s.count) / 1000 : 0)
-          << " p95_ms=" << (p95 / 1000) << " max_ms=" << (s.max_us / 1000)
-          << "\n";
-    }
-  }
-};
-
-Trace g_trace;
-
-}  // namespace
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
@@ -225,7 +157,7 @@ bool Win32Window::Create(const std::wstring& title,
   double scale_factor = dpi / 96.0;
 
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+      window_class, title.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
       Scale(size.width, scale_factor), Scale(size.height, scale_factor),
       nullptr, nullptr, GetModuleHandle(nullptr), this);
@@ -235,6 +167,11 @@ bool Win32Window::Create(const std::wstring& title,
   }
 
   UpdateTheme(window);
+
+  // Paint the resize gutter with the OS-preferred theme color until Dart
+  // syncs the exact app scaffold color over the window_backdrop channel.
+  background_brush_ = CreateSolidBrush(
+      SystemPrefersLightTheme() ? RGB(255, 255, 255) : RGB(0x1A, 0x11, 0x11));
 
   return OnCreate();
 }
@@ -257,11 +194,7 @@ LRESULT CALLBACK Win32Window::WndProc(HWND const window,
     EnableFullDpiSupportIfAvailable(window);
     that->window_handle_ = window;
   } else if (Win32Window* that = GetThisFromHandle(window)) {
-    const uint64_t t0 = g_trace.NowUs();
-    LRESULT const result =
-        that->MessageHandler(window, message, wparam, lparam);
-    g_trace.Record(message, g_trace.NowUs() - t0);
-    return result;
+    return that->MessageHandler(window, message, wparam, lparam);
   }
 
   return DefWindowProc(window, message, wparam, lparam);
@@ -291,52 +224,55 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    case WM_ERASEBKGND: {
+      // Fill any area the Flutter child does not cover (transiently exposed
+      // between the parent border and the lagging child during drags) with
+      // the app's background color instead of the default black/white.
+      if (background_brush_ != nullptr) {
+        RECT rect = GetClientArea();
+        FillRect(reinterpret_cast<HDC>(wparam), &rect, background_brush_);
+        return 1;
+      }
+      break;
+    }
+
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
-        if (size_move_in_progress_) {
-          if (g_ab_freeze_child) {
-            // A/B 1: leave the child untouched; WM_EXITSIZEMOVE does one
-            // final ResizeChildContent.
-            return 0;
-          }
+        if (in_size_move_) {
           // Coalesce child resizes during interactive drags (see header).
           uint64_t now = GetTickCount64();
-          if (now - last_child_resize_ms_ >= 8) {
+          if (now - last_child_resize_ms_ >= kInteractiveResizeIntervalMs) {
             last_child_resize_ms_ = now;
-            const uint64_t t0 = g_trace.NowUs();
             MoveWindow(child_content_, rect.left, rect.top,
                        rect.right - rect.left, rect.bottom - rect.top, TRUE);
-            g_trace.Record(kTraceChildMove, g_trace.NowUs() - t0);
           } else if (!child_resize_scheduled_) {
             child_resize_scheduled_ = true;
-            SetTimer(hwnd, kChildResizeTimerId, 8, nullptr);
+            SetTimer(hwnd, kChildResizeTimerId,
+                     kInteractiveResizeIntervalMs, nullptr);
           }
         } else {
           // Size and position the child window.
-          const uint64_t t0 = g_trace.NowUs();
           MoveWindow(child_content_, rect.left, rect.top,
                      rect.right - rect.left, rect.bottom - rect.top, TRUE);
-          g_trace.Record(kTraceChildMove, g_trace.NowUs() - t0);
         }
       }
       return 0;
     }
 
     case WM_ENTERSIZEMOVE: {
-      g_trace.Clear();
-      size_move_in_progress_ = true;
+      in_size_move_ = true;
       return 0;
     }
 
     case WM_EXITSIZEMOVE: {
-      g_trace.Dump();
-      size_move_in_progress_ = false;
+      in_size_move_ = false;
       if (child_resize_scheduled_) {
         KillTimer(hwnd, kChildResizeTimerId);
         child_resize_scheduled_ = false;
       }
       last_child_resize_ms_ = 0;
+      // One final resize to the exact client rect so release is pixel-exact.
       ResizeChildContent(hwnd);
       return 0;
     }
@@ -363,16 +299,19 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
   }
 
-  const uint64_t t_def = g_trace.NowUs();
-  LRESULT const def_result =
-      DefWindowProc(window_handle_, message, wparam, lparam);
-  g_trace.Record(kTraceDefProc, g_trace.NowUs() - t_def);
-  return def_result;
+  return DefWindowProc(window_handle_, message, wparam, lparam);
 }
 
-uint64_t TraceNowUs() { return g_trace.NowUs(); }
-
-void TraceRecord(UINT msg, uint64_t dur_us) { g_trace.Record(msg, dur_us); }
+void Win32Window::SetBackgroundColor(COLORREF color) {
+  if (background_brush_ != nullptr) {
+    DeleteObject(background_brush_);
+    background_brush_ = nullptr;
+  }
+  background_brush_ = CreateSolidBrush(color);
+  if (window_handle_ != nullptr) {
+    InvalidateRect(window_handle_, nullptr, TRUE);
+  }
+}
 
 void Win32Window::ResizeChildContent(HWND hwnd) {
   RECT rect = GetClientArea();
@@ -398,15 +337,12 @@ LRESULT CALLBACK Win32Window::ChildWndProcThunk(HWND const hwnd,
   // Flutter engine subclasses the same child HWND, and comctl32's shared
   // subclass table handed back a stale refData (crash at startup).
   if (self != nullptr && message == WM_MOUSEMOVE &&
-      self->size_move_in_progress_) {
+      self->in_size_move_) {
     return 0;
   }
   if (self != nullptr && self->saved_child_proc_ != nullptr) {
-    const uint64_t t0 = g_trace.NowUs();
-    LRESULT const result = CallWindowProc(self->saved_child_proc_, hwnd,
-                                          message, wparam, lparam);
-    g_trace.Record(kTraceChildOrigProc, g_trace.NowUs() - t0);
-    return result;
+    return CallWindowProc(self->saved_child_proc_, hwnd, message, wparam,
+                          lparam);
   }
   return DefWindowProc(hwnd, message, wparam, lparam);
 }
@@ -416,6 +352,10 @@ void Win32Window::Destroy() {
     SetWindowLongPtr(child_content_, GWLP_WNDPROC,
                      reinterpret_cast<LONG_PTR>(saved_child_proc_));
     saved_child_proc_ = nullptr;
+  }
+  if (background_brush_ != nullptr) {
+    DeleteObject(background_brush_);
+    background_brush_ = nullptr;
   }
   OnDestroy();
 
@@ -472,16 +412,7 @@ void Win32Window::OnDestroy() {
 }
 
 void Win32Window::UpdateTheme(HWND const window) {
-  DWORD light_mode;
-  DWORD light_mode_size = sizeof(light_mode);
-  LSTATUS result = RegGetValue(HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
-                               kGetPreferredBrightnessRegValue,
-                               RRF_RT_REG_DWORD, nullptr, &light_mode,
-                               &light_mode_size);
-
-  if (result == ERROR_SUCCESS) {
-    BOOL enable_dark_mode = light_mode == 0;
-    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                          &enable_dark_mode, sizeof(enable_dark_mode));
-  }
+  BOOL enable_dark_mode = !SystemPrefersLightTheme();
+  DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                        &enable_dark_mode, sizeof(enable_dark_mode));
 }
