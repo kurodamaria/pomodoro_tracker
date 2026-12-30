@@ -52,3 +52,6 @@ tool/snapshot_output.txt
 
 # Pi agent scratch (chrome screenshots, session artifacts)
 .pi/
+
+# Packaging output (portable ZIPs, setup exes, checksums)
+dist/
