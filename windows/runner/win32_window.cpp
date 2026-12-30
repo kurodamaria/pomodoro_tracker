@@ -1,5 +1,6 @@
 #include "win32_window.h"
 
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
@@ -270,7 +271,29 @@ void Win32Window::ResizeChildContent(HWND hwnd) {
   (void)hwnd;
 }
 
+// static
+LRESULT CALLBACK Win32Window::ChildSubProc(HWND const hwnd, UINT const message,
+                                           WPARAM const wparam,
+                                           LPARAM const lparam,
+                                           DWORD_PTR ref_data,
+                                           DWORD_PTR /*ref_data2*/) noexcept {
+  auto* self = reinterpret_cast<Win32Window*>(ref_data);
+  // While the user interactively resizes/moves the window, a 1000 Hz mouse
+  // floods the Flutter child with WM_MOUSEMOVE (the lagging window edge puts
+  // the cursor back over the client area). The engine processes every move
+  // and schedules a frame per move, which starves the modal size loop.
+  // Drop moves during the drag; hover state is irrelevant mid-resize.
+  if (self != nullptr && message == WM_MOUSEMOVE &&
+      self->size_move_in_progress_) {
+    return 0;
+  }
+  return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
 void Win32Window::Destroy() {
+  if (child_content_ != nullptr) {
+    RemoveWindowSubclass(child_content_, Win32Window::ChildSubProc, 1);
+  }
   OnDestroy();
 
   if (window_handle_) {
@@ -290,6 +313,8 @@ Win32Window* Win32Window::GetThisFromHandle(HWND const window) noexcept {
 void Win32Window::SetChildContent(HWND content) {
   child_content_ = content;
   SetParent(content, window_handle_);
+  SetWindowSubclass(content, Win32Window::ChildSubProc, 1,
+                    reinterpret_cast<DWORD_PTR>(this));
   RECT frame = GetClientArea();
 
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,

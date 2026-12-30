@@ -90,6 +90,14 @@ class Win32Window {
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
+  // Subclass procedure for the Flutter child window; drops mouse moves
+  // while the user interactively resizes/moves the window (see cpp).
+  static LRESULT CALLBACK ChildSubProc(HWND const hwnd, UINT const message,
+                                       WPARAM const wparam,
+                                       LPARAM const lparam,
+                                       DWORD_PTR ref_data,
+                                       DWORD_PTR ref_data2) noexcept;
+
   bool quit_on_close_ = false;
 
   // window handle for top level window.
