@@ -3,13 +3,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+    show
+        Clipboard,
+        ClipboardData,
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        LogicalKeyboardKey;
 import 'package:window_manager/legacy.dart';
 
 import 'models/timer_models.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
+import 'services/backup_service.dart';
 import 'services/desktop_notification_service.dart';
 import 'services/desktop_window_service.dart';
 import 'services/local_storage_service.dart';
@@ -615,6 +622,37 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
     );
   }
 
+  /// Encodes the current settings, tasks, and sessions as a schema-v1
+  /// backup JSON string (Settings > Application > DATA & BACKUP).
+  String _exportBackupJson() {
+    return BackupService.encode(
+      settings: _settingsController.settings,
+      tasks: _taskController.allTasks,
+      sessions: _statsController.recentRecords,
+    );
+  }
+
+  /// Copies the backup JSON to the clipboard and confirms via SnackBar.
+  Future<void> _copyBackupToClipboard() async {
+    await Clipboard.setData(ClipboardData(text: _exportBackupJson()));
+    _showBanner('Backup JSON copied to clipboard');
+  }
+
+  /// Decodes and validates [rawJson] first so invalid input mutates zero
+  /// state, then atomically restores settings, tasks, and sessions and
+  /// re-syncs every controller against the restored settings.
+  Future<BackupPayload> _importBackupJson(String rawJson) async {
+    final BackupPayload payload = BackupService.decode(rawJson);
+    _timerController.stop();
+    await _settingsController.replaceSettings(payload.settings);
+    await _taskController.replaceTasks(payload.tasks);
+    await _statsController.replaceSessions(payload.sessions);
+    _taskController.syncSettings(payload.settings);
+    _timerController.updateSettings(payload.settings);
+    _statsController.syncSettings(payload.settings);
+    return payload;
+  }
+
   void _syncActiveTaskTitle() {
     _timerController.setActiveTaskTitle(_taskController.activeTask?.title);
     _timerController.setHasPendingTasks(_taskController.activeTask != null);
@@ -687,6 +725,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
                   onTestNotification: _testNotification,
                   onToggleMiniMode: _toggleMiniMode,
                   onShowGuide: showFirstRunGuide,
+                  onExportBackup: _copyBackupToClipboard,
+                  onImportBackup: _importBackupJson,
                 ),
         );
       },
@@ -705,6 +745,8 @@ class AppShell extends StatefulWidget {
     required this.onTestNotification,
     required this.onToggleMiniMode,
     required this.onShowGuide,
+    required this.onExportBackup,
+    required this.onImportBackup,
   });
 
   final SettingsController settingsController;
@@ -716,6 +758,12 @@ class AppShell extends StatefulWidget {
 
   /// Re-opens the first-run guide from Settings > Application.
   final VoidCallback onShowGuide;
+
+  /// Copies the full local backup JSON to the clipboard.
+  final VoidCallback onExportBackup;
+
+  /// Decodes, validates, and atomically restores a pasted backup.
+  final Future<BackupPayload> Function(String rawJson) onImportBackup;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -749,6 +797,8 @@ class _AppShellState extends State<AppShell> {
           controller: widget.settingsController,
           onTestNotification: widget.onTestNotification,
           onShowGuide: widget.onShowGuide,
+          onExportBackup: widget.onExportBackup,
+          onImportBackup: widget.onImportBackup,
         );
     }
   }

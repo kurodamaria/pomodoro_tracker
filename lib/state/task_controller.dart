@@ -36,6 +36,19 @@ class TaskController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Every task regardless of bucket or filter (backup export).
+  List<PomodoroTask> get allTasks => List<PomodoroTask>.unmodifiable(_tasks);
+
+  /// Atomically replaces the task list (backup import): updates in-memory
+  /// state, persists it, and notifies listeners.
+  Future<void> replaceTasks(List<PomodoroTask> next) async {
+    _tasks
+      ..clear()
+      ..addAll(next);
+    unawaited(_storage?.saveTasks(_tasks));
+    notifyListeners();
+  }
+
   String _nextId() {
     _idSeed += 1;
     return '${DateTime.now().microsecondsSinceEpoch}-$_idSeed';

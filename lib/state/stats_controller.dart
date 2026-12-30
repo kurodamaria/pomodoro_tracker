@@ -56,6 +56,16 @@ class StatsController extends ChangeNotifier {
     return List<PomodoroSessionRecord>.unmodifiable(sorted);
   }
 
+  /// Atomically replaces the session history (backup import): updates
+  /// in-memory state, persists it, and notifies listeners.
+  Future<void> replaceSessions(List<PomodoroSessionRecord> next) async {
+    _records
+      ..clear()
+      ..addAll(next);
+    unawaited(_storage?.saveStats(_records));
+    notifyListeners();
+  }
+
   /// Appends a completed session and notifies listeners.
   void recordSession({
     required TimerPhase phase,

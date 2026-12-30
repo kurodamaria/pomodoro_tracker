@@ -40,6 +40,15 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Atomically replaces the whole settings object (backup import): updates
+  /// in-memory state, persists it, and notifies listeners.
+  Future<void> replaceSettings(TimerSettings next) async {
+    _settings = next;
+    _activeSchemeId = _matchingSchemeId(next);
+    unawaited(_storage?.saveSettings(next));
+    notifyListeners();
+  }
+
   /// Records that the first-run guide has been shown or skipped.
   Future<void> setOnboardingSeen(bool value) async {
     _onboardingSeen = value;

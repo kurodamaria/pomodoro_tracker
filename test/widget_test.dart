@@ -1,13 +1,18 @@
 // Smoke tests for the Pomodoro Tracker app shell, navigation, and timer card.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pomodoro_tracker/main.dart';
+import 'package:pomodoro_tracker/models/stats_models.dart';
 import 'package:pomodoro_tracker/models/task_models.dart';
 import 'package:pomodoro_tracker/models/timer_models.dart';
+import 'package:pomodoro_tracker/services/backup_service.dart';
 import 'package:pomodoro_tracker/services/desktop_notification_service.dart';
 import 'package:pomodoro_tracker/services/desktop_window_service.dart';
 import 'package:pomodoro_tracker/services/local_storage_service.dart';
@@ -974,5 +979,255 @@ void main() {
 
     expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
     expect(find.text('Step 1 of 3'), findsOneWidget);
+  });
+
+  // The Application tab's lower sections live in a lazily-built ListView, so
+  // they must be scrolled into existence before being tapped.
+  Finder applicationTabScrollable() {
+    return find
+        .ancestor(
+          of: find.text('New category'),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+  }
+
+  Future<void> openApplicationBackupSection(
+    WidgetTester tester,
+    Finder button,
+  ) async {
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Application'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      button,
+      300,
+      scrollable: applicationTabScrollable(),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Export backup JSON copies schema-v1 JSON and confirms', (
+    WidgetTester tester,
+  ) async {
+    String? clipboardText;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          (MethodCall call) async {
+            if (call.method == 'Clipboard.setData') {
+              clipboardText =
+                  (call.arguments as Map<Object?, Object?>)['text'] as String?;
+            }
+            return null;
+          },
+        );
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+
+    final Finder exportButton = find.byKey(
+      const ValueKey<String>('export_backup_button'),
+    );
+    await openApplicationBackupSection(tester, exportButton);
+
+    expect(find.text('Backup JSON copied to clipboard'), findsOneWidget);
+    expect(clipboardText, isNotNull);
+    final Map<String, dynamic> doc =
+        jsonDecode(clipboardText!) as Map<String, dynamic>;
+    expect(doc['schemaVersion'], 1);
+    expect(doc['app'], 'pomodoro_tracker');
+    expect(doc.containsKey('onboardingSeen'), isFalse);
+    expect(doc['settings'], isA<Map<String, dynamic>>());
+    expect(doc['tasks'], isA<List<Object?>>());
+    expect(doc['sessions'], isA<List<Object?>>());
+    expect(DateTime.tryParse(doc['exportedAt'] as String), isNotNull);
+  });
+
+  testWidgets('Import backup dialog rejects invalid JSON and keeps state', (
+    WidgetTester tester,
+  ) async {
+    final PomodoroTask seed = PomodoroTask(
+      id: 'seed-1',
+      title: 'Keep me',
+      bucket: TaskBucket.today,
+      categoryId: 'personal',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.onboardingSeenKey: true,
+      LocalStorageService.tasksKey: jsonEncode(
+        <Map<String, dynamic>>[seed.toJson()],
+      ),
+    });
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+
+    final Finder importButton = find.byKey(
+      const ValueKey<String>('import_backup_button'),
+    );
+    await openApplicationBackupSection(tester, importButton);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('import_backup_field')),
+      'not json',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('import_backup_confirm')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('import_backup_error')),
+      findsOneWidget,
+    );
+    // The dialog stays open so the user can fix the paste.
+    expect(
+      find.byKey(const ValueKey<String>('import_backup_field')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // The seeded task survived the rejected import.
+    await tester.tap(find.widgetWithText(TextButton, 'Timer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(TodoSection),
+        matching: find.text('Keep me'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Import backup restores settings, tasks, and sessions end-to-end', (
+    WidgetTester tester,
+  ) async {
+    final PomodoroTask oldTask = PomodoroTask(
+      id: 'old-1',
+      title: 'Old task',
+      bucket: TaskBucket.today,
+      categoryId: 'personal',
+      createdAt: DateTime(2026, 1, 1),
+    );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      LocalStorageService.onboardingSeenKey: true,
+      LocalStorageService.tasksKey: jsonEncode(
+        <Map<String, dynamic>>[oldTask.toJson()],
+      ),
+    });
+
+    final PomodoroTask newTask = PomodoroTask(
+      id: 'new-1',
+      title: 'New task',
+      bucket: TaskBucket.today,
+      categoryId: 'deep',
+      createdAt: DateTime(2026, 12, 1),
+    );
+    final PomodoroSessionRecord session = PomodoroSessionRecord(
+      id: 's-1',
+      completedAt: DateTime(2026, 12, 30, 12),
+      durationMinutes: 25,
+      phase: TimerPhase.pomodoro,
+      taskTitle: 'New task',
+      note: 'flowed well',
+    );
+    final String backup = BackupService.encode(
+      settings: const TimerSettings().copyWith(
+        themePreference: ThemePreference.dark,
+        playAmbientNoise: true,
+        ambientVolume: 0.4,
+        categories: <FocusCategory>[
+          FocusCategory(id: 'deep', name: 'deep work', colorValue: 0xFF7C3AED),
+        ],
+      ),
+      tasks: <PomodoroTask>[newTask],
+      sessions: <PomodoroSessionRecord>[session],
+    );
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: SoundService(enabled: false),
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+
+    final Finder importButton = find.byKey(
+      const ValueKey<String>('import_backup_button'),
+    );
+    await openApplicationBackupSection(tester, importButton);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('import_backup_field')),
+      backup,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('import_backup_confirm')),
+    );
+    await tester.pumpAndSettle();
+
+    // Dialog closed and the restore summary shown.
+    expect(
+      find.byKey(const ValueKey<String>('import_backup_field')),
+      findsNothing,
+    );
+    expect(
+      find.textContaining('Restored 1 tasks and 1 sessions'),
+      findsOneWidget,
+    );
+    // Settings restored: the theme preference came back as dark. The backup
+    // section scrolled the lazily-built ListView down, so scroll back up to
+    // the Appearance section before inspecting the theme control. Anchor on
+    // the still-visible DATA & BACKUP row, not on a disposed top section.
+    await tester.drag(
+      find
+          .ancestor(
+            of: find.text('DATA & BACKUP'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, 800),
+    );
+    await tester.pumpAndSettle();
+    final SegmentedButton<ThemePreference> themeButton = tester.widget(
+      find.byType(SegmentedButton<ThemePreference>),
+    );
+    expect(themeButton.selected, <ThemePreference>{ThemePreference.dark});
+
+    // Tasks restored end-to-end.
+    await tester.tap(find.widgetWithText(TextButton, 'Timer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(TodoSection),
+        matching: find.text('New task'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Old task'), findsNothing);
   });
 }

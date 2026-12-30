@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/task_models.dart';
 import '../models/timer_models.dart';
+import '../services/backup_service.dart';
 import '../state/settings_controller.dart';
 
 /// Local app/timer/audio preferences, grouped into three tabs.
@@ -11,6 +12,8 @@ class SettingsScreen extends StatelessWidget {
     required this.controller,
     this.onTestNotification,
     required this.onShowGuide,
+    required this.onExportBackup,
+    required this.onImportBackup,
   });
 
   final SettingsController controller;
@@ -20,6 +23,12 @@ class SettingsScreen extends StatelessWidget {
 
   /// Re-opens the first-run onboarding guide.
   final VoidCallback onShowGuide;
+
+  /// Copies the full local backup JSON to the clipboard.
+  final VoidCallback onExportBackup;
+
+  /// Decodes, validates, and atomically restores a pasted backup.
+  final Future<BackupPayload> Function(String rawJson) onImportBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +63,8 @@ class SettingsScreen extends StatelessWidget {
                           controller: controller,
                           settings: settings,
                           onShowGuide: onShowGuide,
+                          onExportBackup: onExportBackup,
+                          onImportBackup: onImportBackup,
                         ),
                       ],
                     ),
@@ -310,11 +321,15 @@ class _ApplicationTab extends StatelessWidget {
     required this.controller,
     required this.settings,
     required this.onShowGuide,
+    required this.onExportBackup,
+    required this.onImportBackup,
   });
 
   final SettingsController controller;
   final TimerSettings settings;
   final VoidCallback onShowGuide;
+  final VoidCallback onExportBackup;
+  final Future<BackupPayload> Function(String rawJson) onImportBackup;
 
   /// `0` -> `12:00 AM`, `13` -> `1:00 PM`, and so on.
   static String _formatHour(int hour24) {
@@ -448,6 +463,25 @@ class _ApplicationTab extends StatelessWidget {
             settings.copyWith(removeCompletedFromTodo: value),
           ),
         ),
+        const SizedBox(height: 24),
+        const _SectionTitle('DATA & BACKUP'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const ValueKey<String>('export_backup_button'),
+            onPressed: onExportBackup,
+            child: const Text('Export backup JSON'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            key: const ValueKey<String>('import_backup_button'),
+            onPressed: () => _showImportBackupDialog(context),
+            child: const Text('Import backup JSON'),
+          ),
+        ),
         const Divider(height: 32),
         const _SectionTitle('HELP'),
         Align(
@@ -467,6 +501,25 @@ class _ApplicationTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _showImportBackupDialog(BuildContext context) async {
+    final BackupPayload? restored = await showDialog<BackupPayload>(
+      context: context,
+      builder: (BuildContext context) =>
+          _ImportBackupDialog(onImport: onImportBackup),
+    );
+    if (restored == null || !context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Restored ${restored.tasks.length} tasks and '
+          '${restored.sessions.length} sessions',
+        ),
+      ),
     );
   }
 }
@@ -605,6 +658,112 @@ class _StepperRow extends StatelessWidget {
           onPressed: onIncrement,
           tooltip: 'Increase $label',
           icon: const Icon(Icons.add),
+        ),
+      ],
+    );
+  }
+}
+
+/// Paste-and-validate backup import dialog. Shows an inline error and stays
+/// open on [BackupFormatException]; pops with the restored payload on success.
+class _ImportBackupDialog extends StatefulWidget {
+  const _ImportBackupDialog({required this.onImport});
+
+  final Future<BackupPayload> Function(String rawJson) onImport;
+
+  @override
+  State<_ImportBackupDialog> createState() => _ImportBackupDialogState();
+}
+
+class _ImportBackupDialogState extends State<_ImportBackupDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restore() async {
+    if (_busy) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final BackupPayload payload = await widget.onImport(_controller.text);
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(payload);
+    } on BackupFormatException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.message;
+        _busy = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = 'Import failed. Please try again.';
+        _busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Import backup JSON'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Importing replaces your current settings, tasks, and session '
+              'history.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey<String>('import_backup_field'),
+              controller: _controller,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                hintText: 'Paste backup JSON here...',
+              ),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                key: const ValueKey<String>('import_backup_error'),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey<String>('import_backup_confirm'),
+          onPressed: _busy ? null : _restore,
+          child: const Text('Restore'),
         ),
       ],
     );
