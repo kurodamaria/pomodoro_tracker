@@ -221,14 +221,27 @@ class TimerCard extends StatelessWidget {
           _PrimaryButton(
             label: 'START',
             accent: accent,
+            tooltip: 'Start (Space)',
             onPressed: controller.start,
           ),
-          _GhostTextButton(label: 'SKIP', onPressed: controller.skipPhase),
+          _GhostTextButton(
+            label: 'SKIP',
+            tooltip: 'Skip (S)',
+            onPressed: controller.skipPhase,
+          ),
         ];
       } else {
         children = <Widget>[
-          _GhostTextButton(label: 'SKIP', onPressed: controller.skipPhase),
-          _GhostTextButton(label: 'STOP', onPressed: controller.stop),
+          _GhostTextButton(
+            label: 'SKIP',
+            tooltip: 'Skip (S)',
+            onPressed: controller.skipPhase,
+          ),
+          _GhostTextButton(
+            label: 'STOP',
+            tooltip: 'Stop (Esc)',
+            onPressed: controller.stop,
+          ),
         ];
       }
     } else {
@@ -238,27 +251,42 @@ class TimerCard extends StatelessWidget {
             _PrimaryButton(
               label: 'START',
               accent: accent,
+              tooltip: 'Start (Space)',
               onPressed: controller.start,
             ),
-            _GhostTextButton(label: 'STOP', onPressed: null),
+            _GhostTextButton(
+              label: 'STOP',
+              tooltip: 'Stop (Esc)',
+              onPressed: null,
+            ),
           ];
         case TimerRunState.running:
           children = <Widget>[
             _PrimaryButton(
               label: 'PAUSE',
               accent: accent,
+              tooltip: 'Pause (Space)',
               onPressed: controller.pause,
             ),
-            _GhostTextButton(label: 'STOP', onPressed: controller.stop),
+            _GhostTextButton(
+              label: 'STOP',
+              tooltip: 'Stop (Esc)',
+              onPressed: controller.stop,
+            ),
           ];
         case TimerRunState.paused:
           children = <Widget>[
             _PrimaryButton(
               label: 'RESUME',
               accent: accent,
+              tooltip: 'Resume (Space)',
               onPressed: controller.resume,
             ),
-            _GhostTextButton(label: 'DONE', onPressed: controller.doneEarly),
+            _GhostTextButton(
+              label: 'DONE',
+              tooltip: 'Finish early',
+              onPressed: controller.doneEarly,
+            ),
           ];
       }
     }
@@ -327,11 +355,12 @@ class _PhaseSwitcher extends StatelessWidget {
   final TimerController controller;
   final AppPalette palette;
 
-  static const List<(String, TimerPhase)> _phases = <(String, TimerPhase)>[
-    ('Pomodoro', TimerPhase.pomodoro),
-    ('Short Break', TimerPhase.shortBreak),
-    ('Long Break', TimerPhase.longBreak),
-  ];
+  static const List<(String, TimerPhase, String)> _phases =
+      <(String, TimerPhase, String)>[
+        ('Pomodoro', TimerPhase.pomodoro, '1'),
+        ('Short Break', TimerPhase.shortBreak, '2'),
+        ('Long Break', TimerPhase.longBreak, '3'),
+      ];
 
   /// Equal segment width so the sliding thumb always lands under its label.
   static const double _segmentWidth = 104;
@@ -339,7 +368,7 @@ class _PhaseSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int selectedIndex = _phases.indexWhere(
-      ((String, TimerPhase) entry) => entry.$2 == controller.phase,
+      ((String, TimerPhase, String) entry) => entry.$2 == controller.phase,
     );
     final bool reduceMotion =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -378,12 +407,18 @@ class _PhaseSwitcher extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                for (final (String label, TimerPhase phase) in _phases)
-                  _SwitchSegment(
-                    label: label,
-                    selected: controller.phase == phase,
-                    palette: palette,
-                    onTap: () => controller.selectPhase(phase),
+                for (
+                  final (String label, TimerPhase phase, String hotkey)
+                  in _phases
+                )
+                  Tooltip(
+                    message: '$label ($hotkey)',
+                    child: _SwitchSegment(
+                      label: label,
+                      selected: controller.phase == phase,
+                      palette: palette,
+                      onTap: () => controller.selectPhase(phase),
+                    ),
                   ),
               ],
             ),
@@ -566,16 +601,18 @@ class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({
     required this.label,
     required this.accent,
+    this.tooltip,
     required this.onPressed,
   });
 
   final String label;
   final Color accent;
+  final String? tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
+    final Widget button = ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: accent,
@@ -596,20 +633,29 @@ class _PrimaryButton extends StatelessWidget {
         ),
       ),
     );
+    if (tooltip == null) {
+      return button;
+    }
+    return Tooltip(message: tooltip!, child: button);
   }
 }
 
 /// Ghost secondary action: borderless text with a raised hover fill.
 class _GhostTextButton extends StatelessWidget {
-  const _GhostTextButton({required this.label, required this.onPressed});
+  const _GhostTextButton({
+    required this.label,
+    this.tooltip,
+    required this.onPressed,
+  });
 
   final String label;
+  final String? tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = context.palette;
-    return TextButton(
+    final Widget button = TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
         foregroundColor: palette.textSecondary,
@@ -627,5 +673,9 @@ class _GhostTextButton extends StatelessWidget {
         ),
       ),
     );
+    if (tooltip == null) {
+      return button;
+    }
+    return Tooltip(message: tooltip!, child: button);
   }
 }

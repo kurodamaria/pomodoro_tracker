@@ -1593,4 +1593,145 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('P3 instantness + shortcuts', () {
+    Future<void> pumpApp(WidgetTester tester) async {
+      await tester.pumpWidget(
+        PomodoroTrackerApp(
+          soundService: SoundService(enabled: false),
+          windowService: DesktopWindowService(enabled: false),
+          trayService: TrayService(enabled: false),
+          notificationService: DesktopNotificationService(enabled: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('start paints the running state on the next frame', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('START'));
+      // ONE frame, no settle: the run state must paint immediately.
+      await tester.pump();
+      expect(find.text('PAUSE'), findsOneWidget);
+      expect(find.text('START'), findsNothing);
+      // Pause cancels the ticker so no timer outlives the test.
+      await tester.tap(find.text('PAUSE'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('task completion paints optimistically', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      final Finder addButton = find.byIcon(Icons.add);
+      await tester.ensureVisible(addButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Write report');
+      await tester.tap(addButton);
+      await tester.pump();
+      expect(find.text('Write report'), findsWidgets);
+
+      // Open the task row menu and mark it done.
+      final Finder rowMenu = find
+          .ancestor(
+            of: find.byIcon(Icons.drag_handle),
+            matching: find.byType(Row),
+          )
+          .first;
+      await tester.tap(
+        find.descendant(
+          of: rowMenu,
+          matching: find.byType(PopupMenuButton<String>),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark as done'));
+      // ONE frame: the completed task vanishes without awaiting storage.
+      await tester.pump();
+      expect(find.text('Write report'), findsNothing);
+    });
+
+    testWidgets('Space toggles start and pause', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.text('PAUSE'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.text('RESUME'), findsOneWidget);
+
+      // Esc stops back to idle so no ticker outlives the test.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('START'), findsOneWidget);
+    });
+
+    testWidgets('digit keys jump between phases', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.pump();
+      // Short Break idle: 5-minute countdown, START + SKIP controls.
+      expect(find.text('05 : 00'), findsOneWidget);
+      expect(find.text('SKIP'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.pump();
+      // Long Break idle: 15-minute countdown.
+      expect(find.text('15 : 00'), findsOneWidget);
+      expect(find.text('SKIP'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.pump();
+      // Back to Pomodoro: no SKIP, START available.
+      expect(find.text('25 : 00'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('SKIP'), findsNothing);
+    });
+
+    testWidgets('S skips a running pomodoro', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(find.text('PAUSE'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pump();
+      // Skipped into an idle break: START + SKIP, never PAUSE.
+      expect(find.text('PAUSE'), findsNothing);
+      expect(find.text('SKIP'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+    });
+
+    testWidgets('shortcuts are suppressed while typing', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      // The timer did NOT start; the space went to the text field.
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('PAUSE'), findsNothing);
+    });
+
+    testWidgets('controls and phase segments expose shortcut tooltips', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester);
+      // Idle pomodoro: START advertises Space, STOP advertises Esc.
+      expect(
+        find.byTooltip('Start (Space)'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Stop (Esc)'), findsOneWidget);
+      // Phase segments advertise their digit hotkeys.
+      expect(find.byTooltip('Pomodoro (1)'), findsOneWidget);
+      expect(find.byTooltip('Short Break (2)'), findsOneWidget);
+      expect(find.byTooltip('Long Break (3)'), findsOneWidget);
+    });
+  });
 }

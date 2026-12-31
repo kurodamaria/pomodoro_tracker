@@ -322,7 +322,8 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   }
 
   /// Desktop keyboard shortcuts: Space start/pause/resume, S skip phase,
-  /// M toggle Mini Mode, Esc dismiss the celebration or stop the timer.
+  /// M toggle Mini Mode, 1/2/3 jump to a phase, Esc dismiss the celebration
+  /// or stop the timer.
   /// Strictly guarded: never fires while an [EditableText] has focus, a
   /// modal/dialog route is open, or a modifier key is held.
   bool _handleKeyEvent(KeyEvent event) {
@@ -352,6 +353,15 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
         return true;
       case LogicalKeyboardKey.keyM:
         _toggleMiniMode();
+        return true;
+      case LogicalKeyboardKey.digit1:
+        _timerController.selectPhase(TimerPhase.pomodoro);
+        return true;
+      case LogicalKeyboardKey.digit2:
+        _timerController.selectPhase(TimerPhase.shortBreak);
+        return true;
+      case LogicalKeyboardKey.digit3:
+        _timerController.selectPhase(TimerPhase.longBreak);
         return true;
       case LogicalKeyboardKey.escape:
         if (_miniCelebration) {
