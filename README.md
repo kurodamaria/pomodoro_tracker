@@ -4,6 +4,16 @@ A local-first desktop pomodoro timer for Windows (Flutter). No accounts, no
 cloud sync, no telemetry, no third-party integrations — every task, session,
 setting and backup lives in files on your machine.
 
+## Download
+
+Grab the portable ZIP from the
+[latest GitHub release](https://github.com/kurodamaria/pomodoro_tracker/releases/tag/v1.1.0),
+unzip anywhere, and run `pomodoro_tracker.exe` — no installer needed.
+
+The binary is unsigned, so Windows SmartScreen may show "Windows protected
+your PC" on first launch: click **More info → Run anyway**. Everything stays
+local; see the privacy note below.
+
 ## v1.1.0 features
 
 - **Focus timer** — `pomodoro`, `shortBreak` and `longBreak` phases with
