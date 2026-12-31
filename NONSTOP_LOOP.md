@@ -36,17 +36,13 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 23) — ACTIVE, AWAITING KURO GO/NO-GO
-- CI IS LIVE AND GREEN: pushed the 13 post-cut commits (justified — CI only
-  runs on push; all commits final-state + green). Two CI fixes landed:
-  action is `subosito/flutter-action` (not sub-actioncompose) and Flutter is
-  PINNED to 3.47.7 because CI's newer stable 3.50.4 deprecates
-  package:flutter/material.dart → material_ui (info diagnostics fail analyze).
-  Run 52938791020 = success. README CI badge added (741d625); its self-triggered
-  run is docs-only and expected green.
-- origin/main == local main @ 741d625. Tree clean; 143/143 green.
-- Loop is in a pure wait state (10th idle wake-up): only Kuro's resize-lag
-  verdict / go-no-go and an Inno-Setup-capable machine remain.
+## Current state (as of 2026-12-31, iteration 24) — ACTIVE, AWAITING KURO GO/NO-GO
+- FINAL AUDIT at HEAD `de7bcda`: flutter analyze clean, 143/143 tests green,
+  flutter build windows --release OK, tree clean, origin in sync. All four
+  post-badge CI runs green (de7bcda, 741d625, 0877ed0).
+- Everything ship-side is DONE and verified. Only Kuro's resize-lag verdict,
+  her world-#1 go/no-go, and an Inno-Setup-capable machine remain.
+- If the next wake-ups stay idle, keep reports to one line; do not invent work.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
   ran pomodoro_tracker.exe from there — process alive, full runtime bundle
