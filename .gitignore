@@ -63,3 +63,9 @@ toast_*.txt
 .jpg
 tool/click_test_notification.py
 tool/launch_verify8.ps1
+
+# Widget-test failure renders (goldens are committed; failures are transient)
+test/failures/
+
+# Ad-hoc visual evidence captures
+screenshots/
