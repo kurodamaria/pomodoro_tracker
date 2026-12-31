@@ -333,7 +333,7 @@ class _TodoSectionState extends State<TodoSection> {
     return const EmptyState(
       icon: Icons.checklist_rounded,
       headline: 'Nothing queued',
-      body: 'Add a task above — it will show up here.',
+      body: 'Press Space or add a task above to begin.',
     );
   }
 

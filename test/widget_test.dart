@@ -59,6 +59,16 @@ class _SpySoundService extends SoundService {
   Future<void> stopAmbientNoise() async {
     events.add('stop');
   }
+
+  @override
+  Future<void> playFocusComplete(double volume) async {
+    events.add('focusChime');
+  }
+
+  @override
+  Future<void> playBreakOver(double volume) async {
+    events.add('breakChime');
+  }
 }
 
 void main() {
@@ -785,6 +795,44 @@ void main() {
       expect(find.byType(MiniTimerView), findsNothing);
     },
   );
+
+  testWidgets('Settings Notifications tab previews the phase chimes', (
+    WidgetTester tester,
+  ) async {
+    final _SpySoundService sound = _SpySoundService();
+
+    await tester.pumpWidget(
+      PomodoroTrackerApp(
+        soundService: sound,
+        windowService: DesktopWindowService(enabled: false),
+        trayService: TrayService(enabled: false),
+        notificationService: DesktopNotificationService(enabled: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Notifications'));
+    await tester.pumpAndSettle();
+
+    final Finder focusChime = find.byKey(const Key('preview_focus_chime'));
+    final Finder breakChime = find.byKey(const Key('preview_break_chime'));
+    await tester.ensureVisible(focusChime);
+    await tester.pumpAndSettle();
+    expect(find.text('Preview focus chime'), findsOneWidget);
+    expect(find.text('Preview break chime'), findsOneWidget);
+
+    await tester.tap(focusChime);
+    await tester.pumpAndSettle();
+    expect(sound.events, contains('focusChime'));
+
+    await tester.tap(breakChime);
+    await tester.pumpAndSettle();
+    expect(sound.events, contains('breakChime'));
+
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Ambient brown noise follows the timer run state', (
     WidgetTester tester,
@@ -1955,7 +2003,7 @@ void main() {
 
       expect(find.text('Nothing queued'), findsOneWidget);
       expect(
-        find.text('Add a task above — it will show up here.'),
+        find.text('Press Space or add a task above to begin.'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

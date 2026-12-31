@@ -747,6 +747,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
                   taskController: _taskController,
                   statsController: _statsController,
                   onTestNotification: _testNotification,
+                  soundService: _soundService,
                   onToggleMiniMode: _toggleMiniMode,
                   onShowGuide: showFirstRunGuide,
                   onExportBackup: _copyBackupToClipboard,
@@ -767,6 +768,7 @@ class AppShell extends StatefulWidget {
     required this.taskController,
     required this.statsController,
     required this.onTestNotification,
+    required this.soundService,
     required this.onToggleMiniMode,
     required this.onShowGuide,
     required this.onExportBackup,
@@ -778,6 +780,9 @@ class AppShell extends StatefulWidget {
   final TaskController taskController;
   final StatsController statsController;
   final VoidCallback onTestNotification;
+
+  /// Passed through to Settings so the Notifications tab can preview chimes.
+  final SoundService soundService;
   final VoidCallback onToggleMiniMode;
 
   /// Re-opens the first-run guide from Settings > Application.
@@ -819,6 +824,7 @@ class _AppShellState extends State<AppShell> {
         return SettingsScreen(
           controller: widget.settingsController,
           onTestNotification: widget.onTestNotification,
+          soundService: widget.soundService,
           onShowGuide: widget.onShowGuide,
           onExportBackup: widget.onExportBackup,
           onImportBackup: widget.onImportBackup,

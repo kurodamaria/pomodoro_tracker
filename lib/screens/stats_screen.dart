@@ -674,7 +674,7 @@ class _CategoryBreakdownCard extends StatelessWidget {
             if (summaries.isEmpty)
               const EmptyState(
                 icon: Icons.insights_rounded,
-                headline: 'Nothing in this range',
+                headline: 'No sessions in this range',
                 body: 'Pick a wider range or finish a session.',
                 compact: true,
               )

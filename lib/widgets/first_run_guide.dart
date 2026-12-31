@@ -95,9 +95,11 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              key: const ValueKey<String>('first_run_progress'),
-              children: <Widget>[
+            Semantics(
+              label: 'Step ${_step + 1} of ${_steps.length}',
+              child: Row(
+                key: const ValueKey<String>('first_run_progress'),
+                children: <Widget>[
                 Container(
                   width: 36,
                   height: 36,
@@ -124,6 +126,7 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
                   if (i != _steps.length - 1) const SizedBox(width: 6),
                 ],
               ],
+            ),
             ),
             const SizedBox(height: 12),
             Text(step.body),

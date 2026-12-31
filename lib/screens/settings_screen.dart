@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/task_models.dart';
 import '../models/timer_models.dart';
 import '../services/backup_service.dart';
+import '../services/sound_service.dart';
 import '../state/settings_controller.dart';
 
 /// Local app/timer/audio preferences, grouped into three tabs.
@@ -11,6 +12,7 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     this.onTestNotification,
+    this.soundService,
     required this.onShowGuide,
     required this.onExportBackup,
     required this.onImportBackup,
@@ -20,6 +22,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// Invoked alongside the confirmation SnackBar when the test sound is sent.
   final VoidCallback? onTestNotification;
+
+  /// Plays the per-phase completion chimes from the preview buttons.
+  final SoundService? soundService;
 
   /// Re-opens the first-run onboarding guide.
   final VoidCallback onShowGuide;
@@ -58,6 +63,7 @@ class SettingsScreen extends StatelessWidget {
                           controller: controller,
                           settings: settings,
                           onTestNotification: onTestNotification,
+                          soundService: soundService,
                         ),
                         _ApplicationTab(
                           controller: controller,
@@ -206,11 +212,15 @@ class _NotificationsTab extends StatelessWidget {
     required this.controller,
     required this.settings,
     this.onTestNotification,
+    this.soundService,
   });
 
   final SettingsController controller;
   final TimerSettings settings;
   final VoidCallback? onTestNotification;
+
+  /// Optional so widget tests can render the tab without an audio backend.
+  final SoundService? soundService;
 
   @override
   Widget build(BuildContext context) {
@@ -242,6 +252,28 @@ class _NotificationsTab extends StatelessWidget {
             ),
           ],
         ),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton(
+                key: const Key('preview_focus_chime'),
+                onPressed: () =>
+                    soundService?.playFocusComplete(settings.volume),
+                child: const Text('Preview focus chime'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                key: const Key('preview_break_chime'),
+                onPressed: () =>
+                    soundService?.playBreakOver(settings.volume),
+                child: const Text('Preview break chime'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Play alarm sound'),
