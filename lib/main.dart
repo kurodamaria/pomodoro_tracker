@@ -20,6 +20,7 @@ import 'services/backup_service.dart';
 import 'services/desktop_notification_service.dart';
 import 'services/desktop_window_service.dart';
 import 'services/local_storage_service.dart';
+import 'services/notification_copy.dart';
 import 'services/sound_service.dart';
 import 'services/tray_service.dart';
 import 'state/settings_controller.dart';
@@ -542,33 +543,30 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
 
     // Native OS toasts fire even when the alarm sound is muted so that
     // background users still get a visual cue outside the app window.
+    final NotificationCopy copy;
     if (allTasksCompleted) {
-      _notificationService.show(
-        title: 'Pomodoro Tracker',
-        body: 'All tasks complete! Take a well-earned break.',
-      );
-    } else if (!hadActiveTask) {
-      _notificationService.show(
-        title: 'Pomodoro Tracker',
-        body: 'Timer complete!',
-      );
+      copy = allTasksCompletedCopy();
+    } else if (phase == TimerPhase.pomodoro) {
+      copy = pomodoroCompletedCopy(taskTitle: activeTask?.title);
     } else {
-      _notificationService.show(
-        title: 'Pomodoro Tracker',
-        body: _phaseAnnouncement(phase),
-      );
+      copy = breakCompletedCopy();
     }
+    _notificationService.show(title: copy.title, body: copy.body);
 
     if (_settingsController.settings.playAlarmSound) {
-      _soundService.playAlarm(_settingsController.settings.volume);
+      // Per-phase chime identity: a warm reward for finished focus, a
+      // crisp lift for finished breaks.
+      if (phase == TimerPhase.pomodoro) {
+        _soundService.playFocusComplete(_settingsController.settings.volume);
+      } else {
+        _soundService.playBreakOver(_settingsController.settings.volume);
+      }
       if (allTasksCompleted && _isMiniMode) {
         setState(() => _miniCelebration = true);
       } else if (allTasksCompleted) {
         _showCompletionCelebration();
-      } else if (!hadActiveTask) {
-        _showBanner('Timer complete!');
       } else {
-        _showBanner(_phaseAnnouncement(phase));
+        _showBanner(copy.body);
       }
     }
   }
@@ -613,9 +611,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
       context: dialogContext,
       builder: (BuildContext context) => AlertDialog(
         title: const Text('All Tasks Complete!'),
-        content: const Text(
-          'You finished every task in your TODO list. Take a well-earned break!',
-        ),
+        content: Text(allTasksCompletedCopy().body),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -629,28 +625,15 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
   void _handleOneMinuteLeft() {
     if (_settingsController.settings.notifyOneMinuteLeft) {
       _soundService.playOneMinuteWarning(_settingsController.settings.volume);
-      _showBanner('1 minute remaining');
-      _notificationService.show(
-        title: 'Pomodoro Tracker',
-        body: '1 minute remaining',
-      );
+      final NotificationCopy copy = oneMinuteLeftCopy();
+      _showBanner(copy.body);
+      _notificationService.show(title: copy.title, body: copy.body);
     }
   }
 
   void _handleTickSecond() {
     if (_settingsController.settings.playTickingSound) {
       _soundService.playTick(_settingsController.settings.volume);
-    }
-  }
-
-  String _phaseAnnouncement(TimerPhase phase) {
-    switch (phase) {
-      case TimerPhase.pomodoro:
-        return 'Pomodoro complete! Time for a break.';
-      case TimerPhase.shortBreak:
-        return 'Short break complete! Time to focus.';
-      case TimerPhase.longBreak:
-        return 'Long break complete! Time to focus.';
     }
   }
 

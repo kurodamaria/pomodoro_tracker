@@ -27,6 +27,44 @@ void main() {
       expect(warning.length, greaterThan(tick.length));
     });
 
+    test('per-phase chimes: durations, determinism, distinctness, peaks', () {
+      final Uint8List focus = SoundService.buildFocusDoneWav();
+      final Uint8List breakOver = SoundService.buildBreakOverWav();
+      final Uint8List bell = SoundService.buildBellWav();
+
+      // Durations derived from the RIFF data chunk (16-bit mono PCM).
+      double durationOf(Uint8List buffer) {
+        final ByteData data = ByteData.sublistView(buffer);
+        return data.getInt32(40, Endian.little) / 2 / 44100;
+      }
+
+      expect(durationOf(focus), closeTo(0.9, 0.09));
+      expect(durationOf(breakOver), closeTo(0.55, 0.055));
+
+      // Deterministic synthesis: same bytes on every call.
+      expect(SoundService.buildFocusDoneWav(), focus);
+      expect(SoundService.buildBreakOverWav(), breakOver);
+
+      // Every cue has its own identity.
+      expect(focus, isNot(breakOver));
+      expect(focus, isNot(bell));
+      expect(breakOver, isNot(bell));
+
+      // Peaks stay below 0.9 * 32767.
+      for (final Uint8List buffer in <Uint8List>[focus, breakOver]) {
+        final ByteData data = ByteData.sublistView(buffer);
+        double peak = 0;
+        for (int i = 44; i + 1 < buffer.length; i += 2) {
+          final int magnitude = data.getInt16(i, Endian.little).abs();
+          if (magnitude > peak) {
+            peak = magnitude.toDouble();
+          }
+        }
+        expect(peak, lessThanOrEqualTo(0.9 * 32767));
+        expect(peak, greaterThan(0));
+      }
+    });
+
     test('buildBrownNoiseWav produces a valid loopable 16-bit mono buffer', () {
       final Uint8List buffer = SoundService.buildBrownNoiseWav();
 
@@ -70,6 +108,8 @@ void main() {
       final SoundService service = SoundService(enabled: false);
 
       await service.playAlarm(0.5);
+      await service.playFocusComplete(0.5);
+      await service.playBreakOver(0.5);
       await service.playOneMinuteWarning(0.5);
       await service.playTick(0.5);
       await service.playAlarm(0.0);

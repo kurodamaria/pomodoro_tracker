@@ -41,6 +41,14 @@ class SoundService {
   /// Plays the decaying two-tone bell used to signal a completed phase.
   Future<void> playAlarm(double volume) => _play(buildBellWav(), volume);
 
+  /// Plays the warm ascending two-note chime for a finished focus phase.
+  Future<void> playFocusComplete(double volume) =>
+      _play(buildFocusDoneWav(), volume);
+
+  /// Plays the crisp rising arpeggio for a finished break phase.
+  Future<void> playBreakOver(double volume) =>
+      _play(buildBreakOverWav(), volume);
+
   /// Plays the soft ping used for the one-minute warning.
   Future<void> playOneMinuteWarning(double volume) =>
       _play(buildWarningWav(), volume);
@@ -183,6 +191,79 @@ class SoundService {
       }
     }
     _ambientPlayer = null;
+  }
+
+  /// A warm, rewarding ~0.9s ascending two-note chime (E5 then B5) for a
+  /// finished focus phase. Each note has a 5ms raised-cosine attack and an
+  /// exponential decay (tau ~0.22s) plus a quiet second harmonic for body;
+  /// the summed peak is normalized to 0.85 so the cue never clips.
+  static Uint8List buildFocusDoneWav() {
+    const double duration = 0.9;
+    const double attack = 0.005;
+    const double tau = 0.22;
+    final List<(double freq, double start)> notes = <(double, double)>[
+      (659.25, 0.0), // E5
+      (987.77, 0.18), // B5
+    ];
+    return _normalizedChime(duration, notes, attack, tau, harmonic: 0.25);
+  }
+
+  /// A crisp, energizing ~0.55s rising arpeggio (A4, C#5, E5) for a
+  /// finished break phase. Shorter notes (tau ~0.12s) read as brighter and
+  /// more urgent than the focus chime; peak normalized to 0.85.
+  static Uint8List buildBreakOverWav() {
+    const double duration = 0.55;
+    const double attack = 0.005;
+    const double tau = 0.12;
+    final List<(double freq, double start)> notes = <(double, double)>[
+      (440.0, 0.0), // A4
+      (554.37, 0.09), // C#5
+      (659.25, 0.18), // E5
+    ];
+    return _normalizedChime(duration, notes, attack, tau, harmonic: 0.0);
+  }
+
+  /// Synthesizes [notes] (each `(frequencyHz, startSeconds)`) over
+  /// [duration] seconds with a raised-cosine [attack], exponential decay
+  /// with time constant [tau], an optional sine [harmonic] at twice the
+  /// frequency, and normalizes the summed peak to 0.85.
+  static Uint8List _normalizedChime(
+    double duration,
+    List<(double, double)> notes,
+    double attack,
+    double tau, {
+    required double harmonic,
+  }) {
+    final int count = (duration * _sampleRate).round();
+    final List<double> samples = List<double>.filled(count, 0.0);
+    for (final (double freq, double start) in notes) {
+      final int startIdx = (start * _sampleRate).round();
+      for (int i = startIdx; i < count; i++) {
+        final double t = (i - startIdx) / _sampleRate;
+        final double attackRamp = (t / attack).clamp(0.0, 1.0);
+        final double envelope =
+            (1 - math.cos(math.pi * attackRamp)) / 2 * math.exp(-t / tau);
+        double tone = math.sin(2 * math.pi * freq * t);
+        if (harmonic > 0.0) {
+          tone += harmonic * math.sin(4 * math.pi * freq * t);
+        }
+        samples[i] += tone * envelope;
+      }
+    }
+    double peak = 0.0;
+    for (final double sample in samples) {
+      final double magnitude = sample.abs();
+      if (magnitude > peak) {
+        peak = magnitude;
+      }
+    }
+    if (peak > 0.0) {
+      final double gain = 0.85 / peak;
+      for (int i = 0; i < count; i++) {
+        samples[i] *= gain;
+      }
+    }
+    return _buildWav(samples);
   }
 
   /// A pleasant ~0.6s chime with an exponentially decaying envelope.
