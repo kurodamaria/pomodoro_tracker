@@ -36,12 +36,12 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 21) — ACTIVE, AWAITING KURO GO/NO-GO
-- CI added (`7465271`): .github/workflows/ci.yml runs flutter analyze + test
-  on windows-latest for pushes/PRs to main. It only executes after the next
-  push (release-cut rule) — no badge added until then.
-- Repo on `main` @ `7465271`; tree clean; 143/143 green; smoke instance alive.
-- Loop is in a pure wait state (8th idle wake-up): only Kuro's resize-lag
+## Current state (as of 2026-12-31, iteration 22) — ACTIVE, AWAITING KURO GO/NO-GO
+- Visitor-path polish (`0a7222d`): README gained a Download section (release
+  link + unzip-and-run steps + SmartScreen "More info → Run anyway" note);
+  the GitHub Release notes were updated with the same SmartScreen note.
+- Repo on `main` @ `0a7222d`; tree clean; 143/143 green; smoke instance alive.
+- Loop is in a pure wait state (9th idle wake-up): only Kuro's resize-lag
   verdict / go-no-go and an Inno-Setup-capable machine remain.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
