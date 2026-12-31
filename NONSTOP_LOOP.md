@@ -36,12 +36,16 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 22) — ACTIVE, AWAITING KURO GO/NO-GO
-- Visitor-path polish (`0a7222d`): README gained a Download section (release
-  link + unzip-and-run steps + SmartScreen "More info → Run anyway" note);
-  the GitHub Release notes were updated with the same SmartScreen note.
-- Repo on `main` @ `0a7222d`; tree clean; 143/143 green; smoke instance alive.
-- Loop is in a pure wait state (9th idle wake-up): only Kuro's resize-lag
+## Current state (as of 2026-12-31, iteration 23) — ACTIVE, AWAITING KURO GO/NO-GO
+- CI IS LIVE AND GREEN: pushed the 13 post-cut commits (justified — CI only
+  runs on push; all commits final-state + green). Two CI fixes landed:
+  action is `subosito/flutter-action` (not sub-actioncompose) and Flutter is
+  PINNED to 3.47.7 because CI's newer stable 3.50.4 deprecates
+  package:flutter/material.dart → material_ui (info diagnostics fail analyze).
+  Run 52938791020 = success. README CI badge added (741d625); its self-triggered
+  run is docs-only and expected green.
+- origin/main == local main @ 741d625. Tree clean; 143/143 green.
+- Loop is in a pure wait state (10th idle wake-up): only Kuro's resize-lag
   verdict / go-no-go and an Inno-Setup-capable machine remain.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
