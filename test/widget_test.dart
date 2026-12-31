@@ -234,7 +234,7 @@ void main() {
     expect(find.text("Today's Goal"), findsOneWidget);
     expect(
       find.text(
-        'No completed sessions yet. Finish a Pomodoro to see your stats here.',
+        'Finish a Pomodoro and your focus history lands here.',
       ),
       findsOneWidget,
     );
@@ -910,15 +910,24 @@ void main() {
 
     // A fresh install sees the guide immediately, on step one.
     expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('first_run_progress')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey<String>('first_run_next')));
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 3'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('first_run_progress')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey<String>('first_run_next')));
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 3'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('first_run_progress')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
@@ -993,7 +1002,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey<String>('first_run_guide')), findsOneWidget);
-    expect(find.text('Step 1 of 3'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('first_run_progress')),
+      findsOneWidget,
+    );
   });
 
   // The Application tab's lower sections live in a lazily-built ListView, so
@@ -1913,5 +1925,40 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('P6 empty states and onboarding visuals', () {
+    testWidgets('empty TODO list renders the designed empty state', (
+      WidgetTester tester,
+    ) async {
+      final TaskController taskController = TaskController();
+      final TimerController timerController = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 25,
+          shortBreakMinutes: 5,
+          longBreakMinutes: 15,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: TodoSection(
+              taskController: taskController,
+              timerController: timerController,
+              categories: const <FocusCategory>[FocusCategory.personal],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing queued'), findsOneWidget);
+      expect(
+        find.text('Add a task above — it will show up here.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 }

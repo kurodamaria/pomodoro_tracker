@@ -4,6 +4,7 @@ import '../models/task_models.dart';
 import '../state/task_controller.dart';
 import '../state/timer_controller.dart';
 import '../theme/app_theme.dart';
+import 'empty_state.dart';
 import 'scheduler_dialog.dart';
 
 /// The TODO list for today, with quick-add, reordering, and filters.
@@ -329,16 +330,10 @@ class _TodoSectionState extends State<TodoSection> {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Text(
-        'TODO list is empty. Try to add some tasks using the form above.',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: context.palette.textMuted,
-          fontStyle: FontStyle.italic,
-        ),
-      ),
+    return const EmptyState(
+      icon: Icons.checklist_rounded,
+      headline: 'Nothing queued',
+      body: 'Add a task above — it will show up here.',
     );
   }
 

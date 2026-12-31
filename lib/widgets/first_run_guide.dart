@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// One page of the first-run onboarding flow.
 class GuideStep {
-  const GuideStep({required this.title, required this.body});
+  const GuideStep({required this.title, required this.body, this.icon});
 
   final String title;
   final String body;
+
+  /// Optional glyph shown in the dialog's accent-tinted chip.
+  final IconData? icon;
 }
 
 /// Three-step onboarding dialog shown once on a fresh install.
@@ -35,6 +40,7 @@ class FirstRunGuideDialog extends StatefulWidget {
 class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
   static const List<GuideStep> _defaultSteps = <GuideStep>[
     GuideStep(
+      icon: Icons.timer_rounded,
       title: 'Welcome to Pomodoro Tracker',
       body:
           'Everything stays on this device — no account, no cloud. '
@@ -43,6 +49,7 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
           'longer break.',
     ),
     GuideStep(
+      icon: Icons.bolt_rounded,
       title: 'Run your focus',
       body:
           'Press Space to start or pause, and S to skip a phase. '
@@ -51,6 +58,7 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
           'drown out distractions.',
     ),
     GuideStep(
+      icon: Icons.push_pin_rounded,
       title: 'Stay in control',
       body:
           'Press M for Mini Mode and keep working from the corner of '
@@ -77,6 +85,7 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
   Widget build(BuildContext context) {
     final GuideStep step = _steps[_step];
     final bool isLast = _step == _steps.length - 1;
+    final AppPalette palette = context.palette;
     return AlertDialog(
       key: const ValueKey<String>('first_run_guide'),
       title: Text(step.title),
@@ -86,11 +95,37 @@ class _FirstRunGuideDialogState extends State<FirstRunGuideDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              'Step ${_step + 1} of ${_steps.length}',
-              style: Theme.of(context).textTheme.labelSmall,
+            Row(
+              key: const ValueKey<String>('first_run_progress'),
+              children: <Widget>[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: palette.focusAccent.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    step.icon ?? Icons.timer_rounded,
+                    size: 18,
+                    color: palette.focusAccent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                for (int i = 0; i < _steps.length; i++) ...<Widget>[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i == _step ? palette.focusAccent : palette.hairline,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  if (i != _steps.length - 1) const SizedBox(width: 6),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(step.body),
           ],
         ),

@@ -6,6 +6,7 @@ import '../models/task_models.dart';
 import '../models/timer_models.dart';
 import '../state/stats_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/empty_state.dart';
 
 /// The selectable reporting window for the stats screen.
 enum StatsRange {
@@ -331,18 +332,10 @@ class _StatsScreenState extends State<StatsScreen> {
                   ),
                   const SizedBox(height: 8),
                   if (records.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Text(
-                        'No completed sessions yet. Finish a Pomodoro to see '
-                        'your stats here.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface
-                              .withValues(alpha: 0.6),
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
+                    const EmptyState(
+                      icon: Icons.insights_rounded,
+                      headline: 'No sessions yet',
+                      body: 'Finish a Pomodoro and your focus history lands here.',
                     )
                   else
                     for (final PomodoroSessionRecord record in records)
@@ -666,7 +659,6 @@ class _CategoryBreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -680,13 +672,11 @@ class _CategoryBreakdownCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (summaries.isEmpty)
-              Text(
-                'No focus sessions in this range yet.',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: colors.onSurface.withValues(alpha: 0.6),
-                ),
+              const EmptyState(
+                icon: Icons.insights_rounded,
+                headline: 'Nothing in this range',
+                body: 'Pick a wider range or finish a session.',
+                compact: true,
               )
             else
               for (int i = 0; i < summaries.length; i++)
