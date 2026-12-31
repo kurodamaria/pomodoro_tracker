@@ -36,21 +36,25 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 13) — ACTIVE, AWAITING KURO GO/NO-GO
-- Repo on `main` @ `483262c`, tag `v1.1.0` pushed. Housekeeping slice: diagnostic
-  tool scripts now tracked; .gitignore adds `test/failures/` + `screenshots/`
-  (transient renders). Working tree clean.
-- Inno Setup installer CANNOT be produced on this VM: no winget, no ISCC.exe —
-  package script's info notice stands; re-run the script on a machine with
-  Inno Setup 6 if the setup exe is wanted.
-- Release exe (v1.1.0) relaunched for Kuro's testing after the packaging kill.
+## Current state (as of 2026-12-31, iteration 14) — ACTIVE, AWAITING KURO GO/NO-GO
+- Repo on `main` @ `bc27548`, tag `v1.1.0` pushed. Tree clean.
+- PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
+  dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
+  ran pomodoro_tracker.exe from there — process alive, full runtime bundle
+  (flutter_windows.dll, plugin DLLs, data/, README.txt) self-contained.
+  NOTE: PS 7.7 Expand-Archive is broken for this zip (ExtractToDirectory overload
+  error) — use [System.IO.Compression.ZipFile]::ExtractToDirectory instead.
+- The smoke-test instance (from TEMP) is the running app for Kuro now; the
+  build/-path instance was killed to avoid a duplicate.
 - Roadmap P1–P7 COMPLETE. 140/140 tests green, analyze clean.
 - Awaiting Kuro's go/no-go on world-#1 status. If she ships feedback, fold it as
   a new slice; if she declares world #1 or says stop, disable the loop job.
 - Gemini pair channel UNRELIABLE: send via chrome_evaluate execCommand('insertText')
   on div.ql-editor + chrome_click button[aria-label="Send message"]; uid fills go
-  stale instantly. Her last reply to the P7 report was EMPTY (memory-update note
-  only) — nothing to fold.
+  stale instantly. Her last reply to the P7 report was EMPTY — nothing to fold.
+- Inno Setup installer CANNOT be produced on this VM: no winget, no ISCC.exe —
+  package script's info notice stands; re-run the script on a machine with
+  Inno Setup 6 if the setup exe is wanted.
 - P7 artifacts (history): `dist/PomodoroTracker-v1.1.0-windows-x64.zip`
   SIZE=13598904 bytes, SHA256=b28f840f25953d2de72dd81d1a3ea28260a7fa22b478378a652e318193e79215
   (commit `88c697f`, tag `v1.1.0`, pushed).
@@ -60,8 +64,8 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
   (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
   (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
   screenshots are unreliable → use widget-test goldens for visual evidence.
-- Note: release exe relaunched for Kuro after the packaging kill; her previous
-  in-memory run state did not survive the restart (tasks/settings persist).
+- Note: Kuro's previous in-memory run state did not survive the restarts
+  (tasks/settings persist locally).
 
 ## Verify bar (every slice)
 `flutter analyze && flutter test` green before commit; commit directly; push only on
