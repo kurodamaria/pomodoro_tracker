@@ -444,5 +444,63 @@ void main() {
 
       controller.dispose();
     });
+
+    test('skipPhase from idle advances the phase and stays idle', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 25,
+          shortBreakMinutes: 5,
+        ),
+      );
+
+      controller.skipPhase();
+      expect(controller.phase, TimerPhase.shortBreak);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.formattedTime, '05 : 00');
+
+      controller.skipPhase();
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.formattedTime, '25 : 00');
+
+      controller.dispose();
+    });
+
+    test('doneEarly is a no-op from idle and selectPhase cancels a run', () {
+      final controller = TimerController(
+        settings: const TimerSettings(pomodoroMinutes: 25),
+      );
+
+      controller.doneEarly();
+      expect(controller.phase, TimerPhase.pomodoro);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.formattedTime, '25 : 00');
+
+      controller.start();
+      controller.selectPhase(TimerPhase.longBreak);
+      expect(controller.phase, TimerPhase.longBreak);
+      expect(controller.runState, TimerRunState.idle);
+      expect(controller.formattedTime, '15 : 00');
+
+      controller.dispose();
+    });
+
+    test('skipPhase from paused advances without auto-starting', () {
+      final controller = TimerController(
+        settings: const TimerSettings(
+          pomodoroMinutes: 1,
+          shortBreakMinutes: 1,
+          autoStartBreaks: true,
+        ),
+      );
+
+      controller.start();
+      controller.pause();
+      controller.skipPhase();
+      expect(controller.phase, TimerPhase.shortBreak);
+      expect(controller.runState, TimerRunState.idle);
+
+      controller.dispose();
+    });
   });
 }
