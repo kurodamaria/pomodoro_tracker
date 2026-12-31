@@ -379,9 +379,14 @@ class _TodoSectionState extends State<TodoSection> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final bool compact = constraints.maxWidth < 360;
-          return Row(
-            children: <Widget>[
-              ReorderableDragStartListener(
+          return GestureDetector(
+            onSecondaryTapUp: (TapUpDetails details) {
+              debugPrint('PT_DEBUG secondary tap up on row ${task.id}');
+              _showRowContextMenu(context, details, task);
+            },
+            child: Row(
+              children: <Widget>[
+                ReorderableDragStartListener(
                 index: index,
                 child: Icon(
                   Icons.drag_handle,
@@ -452,11 +457,45 @@ class _TodoSectionState extends State<TodoSection> {
                   PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
                 ],
               ),
-            ],
+              ],
+            ),
           );
         },
       ),
     );
+  }
+
+  /// Native desktop right-click menu on a task row; reuses the same action
+  /// callbacks and labels as the ⋮ popup menu.
+  Future<void> _showRowContextMenu(
+    BuildContext context,
+    TapUpDetails details,
+    PomodoroTask task,
+  ) async {
+    final String? action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        details.globalPosition.dx,
+        details.globalPosition.dy,
+        details.globalPosition.dx + 240,
+        details.globalPosition.dy + 480,
+      ),
+      items: const <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(value: 'add', child: Text('Add more')),
+        PopupMenuItem<String>(value: 'remove', child: Text('Remove one')),
+        PopupMenuItem<String>(value: 'done', child: Text('Mark as done')),
+        PopupMenuItem<String>(value: 'split', child: Text('Split')),
+        PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+        PopupMenuItem<String>(value: 'inbox', child: Text('Move to Inbox')),
+        PopupMenuItem<String>(value: 'tomorrow', child: Text('Set to Tomorrow')),
+        PopupMenuItem<String>(value: 'week', child: Text('Set to Week')),
+        PopupMenuItem<String>(value: 'later', child: Text('Set to Later')),
+        PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+      ],
+    );
+    if (action != null) {
+      _onMenuSelected(action, task);
+    }
   }
 
   Widget _buildFooter(BuildContext context, int remainingMinutes, DateTime now) {

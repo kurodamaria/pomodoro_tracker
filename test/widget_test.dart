@@ -1,7 +1,13 @@
 // Smoke tests for the Pomodoro Tracker app shell, navigation, and timer card.
 
+// The legacy tray_manager MenuItem API is deprecated in favour of the native
+// one, but TrayService.buildMenuItems exposes the legacy type (matching
+// lib/services/tray_service.dart, which ignores the same lint file-wide).
+// ignore_for_file: deprecated_member_use
+
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodCall, SystemChannels;
@@ -23,6 +29,7 @@ import 'package:pomodoro_tracker/state/stats_controller.dart';
 import 'package:pomodoro_tracker/state/task_controller.dart';
 import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/theme/app_theme.dart';
+import 'package:tray_manager/legacy.dart' show MenuItem;
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
 import 'package:pomodoro_tracker/widgets/pressable_scale.dart';
 import 'package:pomodoro_tracker/widgets/scheduler_dialog.dart';
@@ -554,6 +561,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light(),
         home: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             return ConstrainedBox(
@@ -613,6 +621,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light(),
           home: MiniTimerView(
             controller: controller,
             isPinned: true,
@@ -654,6 +663,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.light(),
           home: MiniTimerView(
             controller: controller,
             taskController: taskController,
@@ -1733,5 +1743,175 @@ void main() {
       expect(find.byTooltip('Short Break (2)'), findsOneWidget);
       expect(find.byTooltip('Long Break (3)'), findsOneWidget);
     });
+  });
+
+  group('P4 tray, right-click, and mini parity', () {
+    test('tray menu exposes a mini-mode entry and a state-aware toggle', () {
+      List<MenuItem> items = TrayService.buildMenuItems(
+        TimerRunState.idle,
+        TimerPhase.pomodoro,
+      );
+      expect(
+        items.map((MenuItem item) => item.key),
+        containsAll(<String>['show', 'toggle', 'stop', 'skip', 'mini', 'quit']),
+      );
+      expect(
+        items.firstWhere((MenuItem item) => item.key == 'mini').label,
+        'Mini Mode',
+      );
+      expect(
+        items.firstWhere((MenuItem item) => item.key == 'toggle').label,
+        'Start',
+      );
+
+      items = TrayService.buildMenuItems(
+        TimerRunState.running,
+        TimerPhase.pomodoro,
+      );
+      expect(
+        items.firstWhere((MenuItem item) => item.key == 'toggle').label,
+        'Pause',
+      );
+
+      items = TrayService.buildMenuItems(
+        TimerRunState.paused,
+        TimerPhase.pomodoro,
+      );
+      expect(
+        items.firstWhere((MenuItem item) => item.key == 'toggle').label,
+        'Resume',
+      );
+    });
+
+    test('tray tooltip pairs the countdown with the phase label', () {
+      expect(
+        TrayService.trayTooltip('25:00', TimerPhase.pomodoro),
+        '25:00 · Focus',
+      );
+      expect(
+        TrayService.trayTooltip('04:59', TimerPhase.shortBreak),
+        '04:59 · Short Break',
+      );
+      expect(
+        TrayService.trayTooltip('15:00', TimerPhase.longBreak),
+        '15:00 · Long Break',
+      );
+    });
+
+    testWidgets(
+      'right-click on a task row completes it via the context menu',
+      (WidgetTester tester) async {
+        final TaskController taskController = TaskController();
+        await taskController.replaceTasks(<PomodoroTask>[
+          PomodoroTask(
+            id: 't1',
+            title: '科研',
+            bucket: TaskBucket.today,
+            categoryId: FocusCategory.personal.id,
+            createdAt: DateTime(2026, 12, 31),
+          ),
+        ]);
+        final TimerController timerController = TimerController(
+          settings: const TimerSettings(
+            pomodoroMinutes: 25,
+            shortBreakMinutes: 5,
+            longBreakMinutes: 15,
+            dailyGoal: 8,
+            clearDoneDaily: true,
+            playAlarmSound: true,
+            notifyOneMinuteLeft: false,
+            playTickingSound: false,
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: TodoSection(
+                taskController: taskController,
+                timerController: timerController,
+                categories: const <FocusCategory>[FocusCategory.personal],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('科研'), findsOneWidget);
+
+        await tester.tap(
+          find.byIcon(Icons.drag_handle),
+          buttons: kSecondaryButton,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mark as done'), findsOneWidget);
+
+        await tester.tap(find.text('Mark as done'));
+        await tester.pumpAndSettle();
+
+        expect(taskController.allTasks.single.isCompleted, isTrue);
+        // Completed tasks leave the today list by default.
+        expect(taskController.todayTasks, isEmpty);
+        expect(find.text('科研'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'mini mode pressables are wrapped in PressableScale and render clean',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(300, 180);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 280,
+                    maxWidth: 280,
+                    minHeight: 160,
+                    maxHeight: 160,
+                  ),
+                  child: MiniTimerView(
+                    controller: TimerController(
+                      settings: const TimerSettings(
+                        pomodoroMinutes: 25,
+                        shortBreakMinutes: 5,
+                        longBreakMinutes: 15,
+                        dailyGoal: 8,
+                        clearDoneDaily: true,
+                        playAlarmSound: true,
+                        notifyOneMinuteLeft: false,
+                        playTickingSound: false,
+                      ),
+                    ),
+                    isPinned: true,
+                    onTogglePin: () {},
+                    onExpand: () {},
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('25 : 00'), findsOneWidget);
+        expect(find.text('START'), findsOneWidget);
+        // P2 parity: every pressable in mini mode scales on press.
+        expect(find.byType(PressableScale), findsWidgets);
+        expect(
+          find.ancestor(
+            of: find.text('START'),
+            matching: find.byType(PressableScale),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

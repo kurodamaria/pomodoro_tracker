@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
-import 'package:flutter/foundation.dart' show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart' show VoidCallback;
 import 'package:tray_manager/legacy.dart';
 
@@ -21,6 +22,7 @@ class TrayService with TrayListener {
   VoidCallback? _onToggleStartPause;
   VoidCallback? _onStop;
   VoidCallback? _onSkip;
+  VoidCallback? _onToggleMiniMode;
   VoidCallback? _onQuit;
   String? _lastTooltip;
   TimerRunState? _lastRunState;
@@ -31,6 +33,7 @@ class TrayService with TrayListener {
     required VoidCallback onToggleStartPause,
     required VoidCallback onStop,
     required VoidCallback onSkip,
+    required VoidCallback onToggleMiniMode,
     required VoidCallback onQuit,
   }) async {
     if (!isSupported) {
@@ -41,6 +44,7 @@ class TrayService with TrayListener {
       _onToggleStartPause = onToggleStartPause;
       _onStop = onStop;
       _onSkip = onSkip;
+      _onToggleMiniMode = onToggleMiniMode;
       _onQuit = onQuit;
 
       final String iconPath = defaultTargetPlatform == TargetPlatform.windows
@@ -54,6 +58,44 @@ class TrayService with TrayListener {
     } catch (e) {
       debugPrint('TrayService.initialize error: $e');
     }
+  }
+
+  /// Tooltip shown while a phase is active: `MM:SS · <phase label>`.
+  /// Idle shows the app name only.
+  static String trayTooltip(String compactTime, TimerPhase phase) {
+    switch (phase) {
+      case TimerPhase.pomodoro:
+        return '$compactTime · Focus';
+      case TimerPhase.shortBreak:
+        return '$compactTime · Short Break';
+      case TimerPhase.longBreak:
+        return '$compactTime · Long Break';
+    }
+  }
+
+  /// Builds the tray context menu for the given state. Exposed for tests so
+  /// menu contents can be asserted without a platform tray.
+  @visibleForTesting
+  static List<MenuItem> buildMenuItems(TimerRunState runState, TimerPhase phase) {
+    final String toggleLabel;
+    if (runState == TimerRunState.running) {
+      toggleLabel = 'Pause';
+    } else if (runState == TimerRunState.paused) {
+      toggleLabel = 'Resume';
+    } else {
+      toggleLabel = 'Start';
+    }
+
+    return <MenuItem>[
+      MenuItem(key: 'show', label: 'Show Window'),
+      MenuItem.separator(),
+      MenuItem(key: 'toggle', label: toggleLabel),
+      MenuItem(key: 'stop', label: 'Stop'),
+      MenuItem(key: 'skip', label: 'Skip Phase'),
+      MenuItem(key: 'mini', label: 'Mini Mode'),
+      MenuItem.separator(),
+      MenuItem(key: 'quit', label: 'Quit'),
+    ];
   }
 
   Future<void> updateState({
@@ -82,26 +124,7 @@ class TrayService with TrayListener {
     _lastRunState = runState;
     _lastPhase = phase;
 
-    final String toggleLabel;
-    if (runState == TimerRunState.running) {
-      toggleLabel = 'Pause';
-    } else if (runState == TimerRunState.paused) {
-      toggleLabel = 'Resume';
-    } else {
-      toggleLabel = 'Start';
-    }
-
-    await trayManager.setContextMenu(
-      Menu(items: <MenuItem>[
-        MenuItem(key: 'show', label: 'Show Window'),
-        MenuItem.separator(),
-        MenuItem(key: 'toggle', label: toggleLabel),
-        MenuItem(key: 'stop', label: 'Stop'),
-        MenuItem(key: 'skip', label: 'Skip Phase'),
-        MenuItem.separator(),
-        MenuItem(key: 'quit', label: 'Quit'),
-      ]),
-    );
+    await trayManager.setContextMenu(Menu(items: buildMenuItems(runState, phase)));
   }
 
   @override
@@ -125,6 +148,8 @@ class TrayService with TrayListener {
         _onStop?.call();
       case 'skip':
         _onSkip?.call();
+      case 'mini':
+        _onToggleMiniMode?.call();
       case 'quit':
         _onQuit?.call();
     }

@@ -140,6 +140,7 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
       onToggleStartPause: _handleTrayToggleStartPause,
       onStop: _timerController.stop,
       onSkip: _timerController.skipPhase,
+      onToggleMiniMode: _toggleMiniMode,
       onQuit: _handleTrayQuit,
     );
   }
@@ -196,7 +197,12 @@ class _PomodoroTrackerAppState extends State<PomodoroTrackerApp>
         : 'Pomodoro Tracker';
     _windowService.setTitle(title);
     _trayService.updateState(
-      tooltip: title,
+      tooltip: active
+          ? TrayService.trayTooltip(
+              timer.formattedTime.replaceAll(' ', ''),
+              timer.phase,
+            )
+          : 'Pomodoro Tracker',
       runState: timer.runState,
       phase: timer.phase,
     );

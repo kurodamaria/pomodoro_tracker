@@ -5,6 +5,7 @@ import '../models/timer_models.dart';
 import '../state/task_controller.dart';
 import '../state/timer_controller.dart';
 import '../theme/app_theme.dart';
+import 'pressable_scale.dart';
 
 /// The compact, full-bleed dock-mode surface.
 class MiniTimerView extends StatelessWidget {
@@ -30,17 +31,6 @@ class MiniTimerView extends StatelessWidget {
   final bool showCelebration;
   final VoidCallback? onDismissCelebration;
 
-  Color _phaseColor(TimerPhase phase) {
-    switch (phase) {
-      case TimerPhase.pomodoro:
-        return AppTheme.brandCrimson;
-      case TimerPhase.shortBreak:
-        return AppTheme.breakTeal;
-      case TimerPhase.longBreak:
-        return AppTheme.longBreakBlue;
-    }
-  }
-
   String _phaseLabel(TimerPhase phase) {
     switch (phase) {
       case TimerPhase.pomodoro:
@@ -57,6 +47,7 @@ class MiniTimerView extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[controller, ?taskController]),
       builder: (BuildContext context, Widget? _) {
+        final AppPalette palette = context.palette;
         final TimerPhase phase = controller.phase;
         final String? taskTitle = controller.activeTaskTitle;
         final PomodoroTask? activeTask = taskController?.activeTask;
@@ -79,7 +70,7 @@ class MiniTimerView extends StatelessWidget {
           }
         }
         return Material(
-          color: _phaseColor(phase),
+          color: palette.accentFor(phase),
           child: Stack(
             children: <Widget>[
               SafeArea(
@@ -101,7 +92,7 @@ class MiniTimerView extends StatelessWidget {
                               isPinned
                                   ? Icons.push_pin
                                   : Icons.push_pin_outlined,
-                              color: Colors.white,
+                              color: palette.onAccent,
                             ),
                           ),
                           Expanded(
@@ -109,8 +100,8 @@ class MiniTimerView extends StatelessWidget {
                               _phaseLabel(phase),
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: palette.onAccent,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.5,
@@ -122,9 +113,9 @@ class MiniTimerView extends StatelessWidget {
                             tooltip: 'Expand (M)',
                             iconSize: 18,
                             visualDensity: VisualDensity.compact,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.open_in_full,
-                              color: Colors.white,
+                              color: palette.onAccent,
                             ),
                           ),
                         ],
@@ -140,8 +131,8 @@ class MiniTimerView extends StatelessWidget {
                                   controller.formattedTime,
                                   maxLines: 1,
                                   softWrap: false,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: palette.onAccent,
                                     fontSize: 34,
                                     fontWeight: FontWeight.w300,
                                     letterSpacing: 1,
@@ -165,8 +156,8 @@ class MiniTimerView extends StatelessWidget {
                                             activeTask.title,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white,
+                                            style: TextStyle(
+                                              color: palette.onAccent,
                                               fontSize: 11,
                                             ),
                                           ),
@@ -177,10 +168,13 @@ class MiniTimerView extends StatelessWidget {
                                           maxLines: 1,
                                           softWrap: false,
                                           style: TextStyle(
-                                            color: Colors.white.withValues(
+                                            color: palette.onAccent.withValues(
                                               alpha: 0.85,
                                             ),
                                             fontSize: 11,
+                                            fontFeatures: <FontFeature>[
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -197,8 +191,8 @@ class MiniTimerView extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: palette.onAccent,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -208,7 +202,7 @@ class MiniTimerView extends StatelessWidget {
                           ),
                         ),
                       ),
-                      _buildControls(),
+                      _buildControls(palette),
                     ],
                   ),
                 ),
@@ -223,7 +217,7 @@ class MiniTimerView extends StatelessWidget {
                     height: 3,
                     width: double.infinity,
                     child: ColoredBox(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: palette.onAccent.withValues(alpha: 0.2),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: AnimatedFractionallySizedBox(
@@ -231,7 +225,7 @@ class MiniTimerView extends StatelessWidget {
                           widthFactor: controller.progress,
                           heightFactor: 1.0,
                           child: ColoredBox(
-                            color: Colors.white.withValues(alpha: 0.9),
+                            color: palette.onAccent.withValues(alpha: 0.9),
                           ),
                         ),
                       ),
@@ -245,10 +239,12 @@ class MiniTimerView extends StatelessWidget {
     );
   }
 
-  Widget _buildControls() {
+  Widget _buildControls(AppPalette palette) {
     if (showCelebration) {
-      return _CelebrationControls(onDismiss: onDismissCelebration ?? () {})
-          .build();
+      return _CelebrationControls(
+        onDismiss: onDismissCelebration ?? () {},
+        palette: palette,
+      ).build();
     }
 
     final bool isBreak = controller.phase != TimerPhase.pomodoro;
@@ -257,13 +253,23 @@ class MiniTimerView extends StatelessWidget {
       // Breaks never pause: they only start, skip, or stop.
       if (controller.runState == TimerRunState.idle) {
         return _buttonRow(<Widget>[
-          _actionButton('START', Icons.play_arrow, controller.start),
-          _actionButton('SKIP', Icons.fast_forward, controller.skipPhase),
+          _actionButton('START', Icons.play_arrow, controller.start, palette),
+          _actionButton(
+            'SKIP',
+            Icons.fast_forward,
+            controller.skipPhase,
+            palette,
+          ),
         ]);
       }
       return _buttonRow(<Widget>[
-        _actionButton('SKIP', Icons.fast_forward, controller.skipPhase),
-        _actionButton('STOP', Icons.stop, controller.stop),
+        _actionButton(
+          'SKIP',
+          Icons.fast_forward,
+          controller.skipPhase,
+          palette,
+        ),
+        _actionButton('STOP', Icons.stop, controller.stop, palette),
       ]);
     }
 
@@ -289,8 +295,13 @@ class MiniTimerView extends StatelessWidget {
     final bool canStop = controller.runState != TimerRunState.idle;
 
     return _buttonRow(<Widget>[
-      _actionButton(primaryLabel, primaryIcon, primaryAction),
-      _actionButton('STOP', Icons.stop, canStop ? controller.stop : null),
+      _actionButton(primaryLabel, primaryIcon, primaryAction, palette),
+      _actionButton(
+        'STOP',
+        Icons.stop,
+        canStop ? controller.stop : null,
+        palette,
+      ),
     ]);
   }
 
@@ -306,21 +317,30 @@ class MiniTimerView extends StatelessWidget {
     );
   }
 
-  Widget _actionButton(String label, IconData icon, VoidCallback? onPressed) {
-    return TextButton.icon(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: Colors.white,
-        disabledForegroundColor: Colors.white.withValues(alpha: 0.5),
-        visualDensity: VisualDensity.compact,
-      ),
-      icon: Icon(icon, size: 18),
-      label: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1,
+  Widget _actionButton(
+    String label,
+    IconData icon,
+    VoidCallback? onPressed,
+    AppPalette palette,
+  ) {
+    // PressableScale wraps the button without owning the callback so the
+    // action fires exactly once (see PressableScale docs).
+    return PressableScale(
+      child: TextButton.icon(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: palette.onAccent,
+          disabledForegroundColor: palette.onAccent.withValues(alpha: 0.5),
+          visualDensity: VisualDensity.compact,
+        ),
+        icon: Icon(icon, size: 18),
+        label: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
         ),
       ),
     );
@@ -328,9 +348,13 @@ class MiniTimerView extends StatelessWidget {
 }
 
 class _CelebrationControls {
-  const _CelebrationControls({required this.onDismiss});
+  const _CelebrationControls({
+    required this.onDismiss,
+    required this.palette,
+  });
 
   final VoidCallback onDismiss;
+  final AppPalette palette;
 
   Widget build() {
     return Row(
@@ -340,38 +364,40 @@ class _CelebrationControls {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.check_circle_outline,
                 size: 16,
-                color: Colors.white,
+                color: palette.onAccent,
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 'All tasks complete!',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: palette.onAccent,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 2),
-              OutlinedButton(
-                onPressed: onDismiss,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white, width: 1.5),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+              PressableScale(
+                child: OutlinedButton(
+                  onPressed: onDismiss,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: palette.onAccent,
+                    side: BorderSide(color: palette.onAccent, width: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                   ),
-                ),
-                child: const Text(
-                  'OK',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
+                  child: const Text(
+                    'OK',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
               ),

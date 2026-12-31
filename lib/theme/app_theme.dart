@@ -19,6 +19,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.focusAccent,
     required this.shortBreakAccent,
     required this.longBreakAccent,
+    required this.onAccent,
   });
 
   /// App background (also the resize-gutter backdrop colour).
@@ -41,6 +42,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color shortBreakAccent;
   final Color longBreakAccent;
 
+  /// Foreground (digits, labels, icons) drawn on top of a saturated mode
+  /// accent — e.g. the full-bleed Mini Mode surface. Warm white on both
+  /// themes so contrast over the accent stays AA in light and dark alike.
+  final Color onAccent;
+
   /// Dark-tuned palette: deep warm charcoal, tuned for long focus sessions.
   static const AppPalette dark = AppPalette(
     canvas: Color(0xFF121011),
@@ -53,6 +59,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     focusAccent: Color(0xFFD9534F),
     shortBreakAccent: Color(0xFF47B0A8),
     longBreakAccent: Color(0xFF5590CF),
+    onAccent: Color(0xFFF5F1F2),
   );
 
   /// Light-tuned palette: warm paper neutrals, slightly deepened accents.
@@ -67,6 +74,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     focusAccent: Color(0xFFC94A4A),
     shortBreakAccent: Color(0xFF3A8E89),
     longBreakAccent: Color(0xFF3E73AB),
+    onAccent: Color(0xFFFFFBFA),
   );
 
   /// The mode accent for [phase] inside this palette.
@@ -93,6 +101,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? focusAccent,
     Color? shortBreakAccent,
     Color? longBreakAccent,
+    Color? onAccent,
   }) {
     return AppPalette(
       canvas: canvas ?? this.canvas,
@@ -105,6 +114,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       focusAccent: focusAccent ?? this.focusAccent,
       shortBreakAccent: shortBreakAccent ?? this.shortBreakAccent,
       longBreakAccent: longBreakAccent ?? this.longBreakAccent,
+      onAccent: onAccent ?? this.onAccent,
     );
   }
 
@@ -131,6 +141,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       focusAccent: mix(focusAccent, other.focusAccent),
       shortBreakAccent: mix(shortBreakAccent, other.shortBreakAccent),
       longBreakAccent: mix(longBreakAccent, other.longBreakAccent),
+      onAccent: mix(onAccent, other.onAccent),
     );
   }
 }
