@@ -1,5 +1,7 @@
 # Pomodoro Tracker
 
+[![CI](https://github.com/kurodamaria/pomodoro_tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/kurodamaria/pomodoro_tracker/actions/workflows/ci.yml)
+
 A local-first desktop pomodoro timer for Windows (Flutter). No accounts, no
 cloud sync, no telemetry, no third-party integrations — every task, session,
 setting and backup lives in files on your machine.
