@@ -36,20 +36,29 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 7) — ACTIVE
-- Repo on `main` @ `9ab9991`. 125/125 tests green, analyze clean, release build OK.
+## Current state (as of 2026-12-31, iteration 8) — ACTIVE
+- Repo on `main` @ `1f594e3`. 131/131 tests green, analyze clean, release build OK.
 - DONE this mission: resize-lag fixes `274639a`+`4eba0f4` (Kuro testing); P1 command
   center `1ff4189` (two-column layout, hero ring, top-bar nav); P2 motion `05f329d`
   (PressableScale micro-interactions, spring phase transitions, celebration choreography);
   P3 instantness+shortcuts `9ab9991` (digit 1/2/3 phase jumps matching mouse parity,
   Space start/pause toggle, Esc stop, S skip, Ctrl/Meta/Alt guard, tooltips on all
-  hotkeyed controls, optimistic task completion — 0 dead frames found in audit).
-- P3 audit finding: SettingsController mutators all notify before persist (clean);
-  TaskController.toggleComplete syncs state then unawaited persist — no dead frames.
-- Next: P4 desktop-native integration (window controls polish, tray behavior,
-  context menus, notification design, mini-mode refinement). Draft P4 contract,
+  hotkeyed controls, optimistic task completion — 0 dead frames found in audit);
+  P4 desktop-native `1f594e3` (tray menu parity w/ run state + live tooltip,
+  task-row right-click context menu (mark done / start focus), mini-mode palette
+  parity, onAccent token; visual evidence via goldens test/goldens/p4_context_menu.png
+  + p4_mini_mode.png regenerated with
+  `flutter test test/p4_visual_test.dart --update-goldens`).
+- ENV QUIRK (documented, do not re-debug): this VM's desktop hit-testing is broken —
+  WindowFromPoint returns nothing over the app; synthetic mouse_event/PostMessage
+  clicks never reach the Flutter child; SendKeys only works while no route is open
+  (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
+  (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
+  screenshots are unreliable → use widget-test goldens for visual evidence.
+- Next: P5 audio & notification design (distinct mode-change/completion sound
+  identity; notification copy + visuals matching the brand). Draft P5 contract,
   send to Gemini, fold answers, implement.
-- Note: app currently has a RUNNING timer ("NEXT LONG BREAK" chip) from Kuro's testing.
+- Note: app instance (debug, pid varies) has a RUNNING timer from Kuro's testing.
 
 ## Verify bar (every slice)
 `flutter analyze && flutter test` green before commit; commit directly; push only on
