@@ -36,12 +36,17 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 16) — ACTIVE, AWAITING KURO GO/NO-GO
-- Repo on `main` @ `ff64a7e`, tag `v1.1.0` pushed. Tree clean.
-- Edge-case hardening review: audited _handleKeyEvent + timer_controller edge
-  semantics (skip/doneEarly/selectPhase from idle & paused) — no bugs found;
-  added 3 regression tests (143/143 green).
-- Smoke instance (pid 47716, %TEMP%\pt_portable_smoke) still running for Kuro.
+## Current state (as of 2026-12-31, iteration 17) — ACTIVE, AWAITING KURO GO/NO-GO
+- Repo on `main` @ `812a843`, tag `v1.1.0` pushed; origin/main is 8 commits
+  behind (post-cut hygiene — pushing waits for the next release cut per rules).
+- Integrity checks passed: Flutter 3.47.7 stable matches sdk ^3.13.5; pubspec
+  deps all necessary (6, no extras); app data
+  %APPDATA%\Pomodoro Tracker\Pomodoro Tracker\shared_preferences.json intact;
+  smoke instance pid 47716 alive. Old resize-trace file is diagnosis-era
+  (instrumentation removed in F2) — not rewritten by current builds.
+- Loop is in a pure wait state: only Kuro's resize-lag verdict / go-no-go and
+  an Inno-Setup-capable machine remain. Suggested to Kuro: pause the job to
+  save tokens, or give the go/no-go.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
   ran pomodoro_tracker.exe from there — process alive, full runtime bundle
