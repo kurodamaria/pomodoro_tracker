@@ -36,8 +36,12 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 14) — ACTIVE, AWAITING KURO GO/NO-GO
-- Repo on `main` @ `bc27548`, tag `v1.1.0` pushed. Tree clean.
+## Current state (as of 2026-12-31, iteration 15) — ACTIVE, AWAITING KURO GO/NO-GO
+- Repo on `main` @ `2c1f7f1`, tag `v1.1.0` pushed. Tree clean.
+- Repo-presentation slice: added CHANGELOG.md (v1.0.0 + v1.1.0 entries),
+  moved 30 one-off Win32/visual probes under tool/probes/, README architecture
+  line updated. 140/140 green, analyze clean.
+- Smoke instance (pid 47716, %TEMP%\pt_portable_smoke) still running for Kuro.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
   ran pomodoro_tracker.exe from there — process alive, full runtime bundle
