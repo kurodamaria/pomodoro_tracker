@@ -36,8 +36,26 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 11) — ACTIVE
-- Repo on `main` @ `3ec62d8`. 140/140 tests green, analyze clean, release build OK.
+## Current state (as of 2026-12-31, iteration 12) — ACTIVE, AWAITING KURO GO/NO-GO
+- Repo on `main` @ `88c697f`, tag `v1.1.0`, pushed to origin (release cut).
+- P7 RELEASE CUT DONE: pubspec 1.1.0+2, README rewritten for P1–P6 (What's new
+  section, full shortcut table incl. 1/2/3/Esc, 140-test count),
+  tool/package_windows.ps1 PACKAGE OK →
+  `dist/PomodoroTracker-v1.1.0-windows-x64.zip` SIZE=13598904 bytes,
+  SHA256=b28f840f25953d2de72dd81d1a3ea28260a7fa22b478378a652e318193e79215.
+  Inno Setup not installed on this VM → installer skipped (script prints info).
+- Roadmap P1–P7 COMPLETE. 140/140 tests green, analyze clean, release build OK.
+- Awaiting Kuro's go/no-go on world-#1 status. If she ships feedback, fold it as
+  a new slice; if she declares world #1 or says stop, disable the loop job.
+- Gemini pair channel UNRELIABLE: send via chrome_evaluate execCommand('insertText')
+  on div.ql-editor + chrome_click button[aria-label="Send message"]; uid fills go
+  stale instantly. Her last reply = P6 approval (folded in `3ec62d8`).
+- ENV QUIRK (documented, do not re-debug): this VM's desktop hit-testing is broken —
+  WindowFromPoint returns nothing over the app; synthetic mouse_event/PostMessage
+  clicks never reach the Flutter child; SendKeys only works while no route is open
+  (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
+  (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
+  screenshots are unreliable → use widget-test goldens for visual evidence.
 - P6 COMPLETE this iteration: Gemini's P6 review folded (`3ec62d8`) — empty-state
   body → 'Press Space or add a task above to begin.', By-Category empty headline →
   'No sessions in this range', Semantics('Step N of M') around the onboarding dot
@@ -45,20 +63,7 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
   Settings > Notifications wired through AppShell.soundService → SettingsScreen.soundService, spy-covered by the new test. Parity cross-check CLOSED: Focusbooster
   (category focus), Session (desktop/tray), BeatTheme (motion/tokens), Pomofocus
   (task-driven pomodoro) feature parity all present via P1–P5.
-- Roadmap P1–P6 DONE. NEXT SLICE = P7 release cut per Gemini's P6 review: bump
-  pubspec.yaml to 1.1.0+2, update README.md for P1–P6, run tool/package_windows.ps1,
-  report final ZIP size + SHA-256 + commit hash. (Chime previews already shipped.)
-- Gemini pair channel UNRELIABLE: send via chrome_evaluate execCommand('insertText')
-  on div.ql-editor + chrome_click button[aria-label="Send message"]; uid fills go
-  stale instantly. Her P6 review DID render this time (checked via body.innerText
-  slice after 'P6 CONTRACT').
-- ENV QUIRK (documented, do not re-debug): this VM's desktop hit-testing is broken —
-  WindowFromPoint returns nothing over the app; synthetic mouse_event/PostMessage
-  clicks never reach the Flutter child; SendKeys only works while no route is open
-  (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
-  (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
-  screenshots are unreliable → use widget-test goldens for visual evidence.
-- After P7: report world-#1 candidate status to Kuro and await go/no-go.
+- After Kuro's verdict: either fold feedback slices or disable the loop job.
 - Note: app instance (debug, pid varies) has a RUNNING timer from Kuro's testing.
 
 ## Verify bar (every slice)
