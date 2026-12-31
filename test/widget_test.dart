@@ -25,6 +25,7 @@ import 'package:pomodoro_tracker/state/timer_controller.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
 import 'package:pomodoro_tracker/widgets/scheduler_dialog.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
+import 'package:pomodoro_tracker/widgets/timer_ring_painter.dart';
 import 'package:pomodoro_tracker/widgets/todo_section.dart';
 
 /// A [SoundService] that records ambient-noise lifecycle calls instead of
@@ -1326,5 +1327,108 @@ void main() {
       expect(find.text('50m · 67%'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('P1 command center', () {
+    test('TimerRingPainter repaints only when its inputs change', () {
+      const TimerRingPainter base = TimerRingPainter(
+        progress: 0.5,
+        activeColor: Color(0xFFD9534F),
+        trackColor: Color(0xFF2E2729),
+      );
+      expect(base.shouldRepaint(base), isFalse);
+      expect(
+        base.shouldRepaint(
+          const TimerRingPainter(
+            progress: 0.6,
+            activeColor: Color(0xFFD9534F),
+            trackColor: Color(0xFF2E2729),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        base.shouldRepaint(
+          const TimerRingPainter(
+            progress: 0.5,
+            activeColor: Color(0xFF47B0A8),
+            trackColor: Color(0xFF2E2729),
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        base.shouldRepaint(
+          const TimerRingPainter(
+            progress: 0.5,
+            activeColor: Color(0xFFD9534F),
+            trackColor: Color(0xFF2E2729),
+            strokeWidth: 5,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    testWidgets('TimerRingPainter renders cleanly at any progress', (
+      WidgetTester tester,
+    ) async {
+      Widget build(double progress) {
+        return MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 280,
+              height: 280,
+              child: CustomPaint(
+                painter: TimerRingPainter(
+                  progress: progress,
+                  activeColor: const Color(0xFFD9534F),
+                  trackColor: const Color(0xFF2E2729),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      // Negative and above-one progress clamp without throwing.
+      for (final double progress in <double>[-0.2, 0.0, 0.5, 1.0, 1.4]) {
+        await tester.pumpWidget(build(progress));
+        expect(tester.takeException(), isNull, reason: 'progress=$progress');
+      }
+    });
+
+    testWidgets(
+      'two-column command center at 880x720, single column at 360x640',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(880, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          PomodoroTrackerApp(
+            soundService: SoundService(enabled: false),
+            windowService: DesktopWindowService(enabled: false),
+            trayService: TrayService(enabled: false),
+            notificationService: DesktopNotificationService(enabled: false),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Desktop: focus stage + docked task rail.
+        expect(find.byType(TimerCard), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('task_rail')), findsOneWidget);
+        expect(find.byType(TodoSection), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Narrow: the rail dissolves into a single scrollable column.
+        tester.view.physicalSize = const Size(360, 640);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey<String>('task_rail')), findsNothing);
+        expect(find.byType(TimerCard), findsOneWidget);
+        expect(find.byType(TodoSection), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

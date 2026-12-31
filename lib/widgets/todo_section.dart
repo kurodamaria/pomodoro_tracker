@@ -13,6 +13,7 @@ class TodoSection extends StatefulWidget {
     required this.taskController,
     required this.timerController,
     required this.categories,
+    this.docked = false,
   });
 
   final TaskController taskController;
@@ -20,6 +21,11 @@ class TodoSection extends StatefulWidget {
 
   /// Configured focus categories driving dropdowns, badges, and filters.
   final List<FocusCategory> categories;
+
+  /// When true the section is docked inside the fixed-width task rail:
+  /// the list becomes the scrollable middle of a full-height column
+  /// (quick-add anchored top, filters + finish ETA pinned bottom).
+  final bool docked;
 
   @override
   State<TodoSection> createState() => _TodoSectionState();
@@ -184,6 +190,13 @@ class _TodoSectionState extends State<TodoSection> {
     );
   }
 
+  /// 24-hour "HH:mm" without a space, for compact task rows.
+  String _formatTimeCompact(DateTime time) {
+    final TimeOfDay tod = TimeOfDay.fromDateTime(time);
+    return '${tod.hour.toString().padLeft(2, '0')}:'
+        '${tod.minute.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -210,11 +223,19 @@ class _TodoSectionState extends State<TodoSection> {
             const SizedBox(height: 12),
             _buildQuickAdd(context),
             const SizedBox(height: 12),
-            if (tasks.isEmpty)
-              _buildEmptyState(context)
-            else
-              _buildList(context, tasks, finishTimes),
-            const SizedBox(height: 12),
+            if (widget.docked)
+              Expanded(
+                child: tasks.isEmpty
+                    ? _buildEmptyState(context)
+                    : _buildList(context, tasks, finishTimes),
+              )
+            else ...<Widget>[
+              if (tasks.isEmpty)
+                _buildEmptyState(context)
+              else
+                _buildList(context, tasks, finishTimes),
+              const SizedBox(height: 12),
+            ],
             _buildFooter(context, remainingMinutes, now),
           ],
         );
@@ -228,15 +249,15 @@ class _TodoSectionState extends State<TodoSection> {
         Text(
           'TODO · $count / ${minutes}m',
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-            fontSize: 12,
+            color: context.palette.textSecondary,
+            fontSize: 11,
             fontWeight: FontWeight.w700,
-            letterSpacing: 2,
+            letterSpacing: 0.6,
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
-          child: Divider(color: AppTheme.brandCrimson, thickness: 1),
+        Expanded(
+          child: Divider(color: context.palette.hairline, thickness: 1),
         ),
       ],
     );
@@ -314,7 +335,7 @@ class _TodoSectionState extends State<TodoSection> {
         'TODO list is empty. Try to add some tasks using the form above.',
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+          color: context.palette.textMuted,
           fontStyle: FontStyle.italic,
         ),
       ),
@@ -326,9 +347,10 @@ class _TodoSectionState extends State<TodoSection> {
     List<PomodoroTask> tasks,
     Map<String, DateTime> finishTimes,
   ) {
+    final bool docked = widget.docked;
     return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: !docked,
+      physics: docked ? null : const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
       itemCount: tasks.length,
       // ignore: deprecated_member_use
@@ -345,77 +367,94 @@ class _TodoSectionState extends State<TodoSection> {
     int index,
     Map<String, DateTime> finishTimes,
   ) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final DateTime? finishTime = finishTimes[task.id];
     final FocusCategory category = _resolveCategory(task.categoryId);
+    final AppPalette palette = context.palette;
     return Padding(
       key: ValueKey<String>(task.id),
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: <Widget>[
-          ReorderableDragStartListener(
-            index: index,
-            child: Icon(
-              Icons.drag_handle,
-              size: 20,
-              color: scheme.onSurface.withValues(alpha: 0.4),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _CategoryChip(category: category),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(task.title, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 8),
-          if (finishTime != null) ...<Widget>[
-            Text(
-              _formatTime(context, finishTime),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          InkWell(
-            onTap: () => widget.taskController.incrementEstimate(task.id),
-            borderRadius: BorderRadius.circular(AppTheme.controlRadius),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.brandCrimson.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
-              ),
-              child: Text(
-                '${task.completedPomodoros}/${task.estimatedPomodoros}',
-                style: const TextStyle(
-                  color: AppTheme.brandCrimson,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
+      // Compact rows (docked rail / narrow viewports) drop the category
+      // chip and the "HH:mm" time so the fixed trailing controls always
+      // fit without overflowing.
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final bool compact = constraints.maxWidth < 360;
+          return Row(
+            children: <Widget>[
+              ReorderableDragStartListener(
+                index: index,
+                child: Icon(
+                  Icons.drag_handle,
+                  size: 20,
+                  color: palette.textMuted,
                 ),
               ),
-            ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Task actions',
-            onSelected: (String value) => _onMenuSelected(value, task),
-            itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(value: 'add', child: Text('Add more')),
-              PopupMenuItem<String>(value: 'remove', child: Text('Remove one')),
-              PopupMenuItem<String>(value: 'done', child: Text('Mark as done')),
-              PopupMenuItem<String>(value: 'split', child: Text('Split')),
-              PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
-              PopupMenuItem<String>(value: 'inbox', child: Text('Move to Inbox')),
-              PopupMenuItem<String>(
-                value: 'tomorrow',
-                child: Text('Set to Tomorrow'),
+              const SizedBox(width: 8),
+              if (!compact) ...<Widget>[
+                _CategoryChip(category: category),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  task.title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: palette.textPrimary),
+                ),
               ),
-              PopupMenuItem<String>(value: 'week', child: Text('Set to Week')),
-              PopupMenuItem<String>(value: 'later', child: Text('Set to Later')),
-              PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+              const SizedBox(width: 8),
+              if (finishTime != null) ...<Widget>[
+                Text(
+                  compact
+                      ? _formatTimeCompact(finishTime)
+                      : _formatTime(context, finishTime),
+                  style: TextStyle(
+                    color: palette.textMuted,
+                    fontSize: compact ? 11 : 12,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              InkWell(
+                onTap: () => widget.taskController.incrementEstimate(task.id),
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: palette.focusAccent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                  ),
+                  child: Text(
+                    '${task.completedPomodoros}/${task.estimatedPomodoros}',
+                    style: TextStyle(
+                      color: palette.focusAccent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Task actions',
+                onSelected: (String value) => _onMenuSelected(value, task),
+                itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+                  PopupMenuItem<String>(value: 'add', child: Text('Add more')),
+                  PopupMenuItem<String>(value: 'remove', child: Text('Remove one')),
+                  PopupMenuItem<String>(value: 'done', child: Text('Mark as done')),
+                  PopupMenuItem<String>(value: 'split', child: Text('Split')),
+                  PopupMenuItem<String>(value: 'edit', child: Text('Edit')),
+                  PopupMenuItem<String>(value: 'inbox', child: Text('Move to Inbox')),
+                  PopupMenuItem<String>(
+                    value: 'tomorrow',
+                    child: Text('Set to Tomorrow'),
+                  ),
+                  PopupMenuItem<String>(value: 'week', child: Text('Set to Week')),
+                  PopupMenuItem<String>(value: 'later', child: Text('Set to Later')),
+                  PopupMenuItem<String>(value: 'delete', child: Text('Delete')),
+                ],
+              ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -430,11 +469,10 @@ class _TodoSectionState extends State<TodoSection> {
           Text(
             'FINISH TIME · ${_formatTime(context, finish)}',
             style: TextStyle(
-              color:
-                  Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-              fontSize: 12,
+              color: context.palette.textSecondary,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1,
+              letterSpacing: 0.6,
             ),
           ),
           const SizedBox(height: 8),
@@ -449,8 +487,12 @@ class _TodoSectionState extends State<TodoSection> {
             ),
             for (final FocusCategory category in widget.categories)
               ChoiceChip(
+                // Cut redundant category-count chrome when there are at most
+                // two categories: the count adds noise, the name is enough.
                 label: Text(
-                  '${category.name} · ${widget.taskController.countForCategory(category.id)}',
+                  widget.categories.length <= 2
+                      ? category.name
+                      : '${category.name} · ${widget.taskController.countForCategory(category.id)}',
                 ),
                 selected: widget.taskController.categoryFilter == category.id,
                 onSelected: (_) =>

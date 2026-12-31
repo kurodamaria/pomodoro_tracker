@@ -268,7 +268,12 @@ class _NotificationsTab extends StatelessWidget {
         Row(
           key: const Key('ambient_volume_slider'),
           children: <Widget>[
-            const Text('Ambient volume'),
+            // Compact caption: keeps the slider track wide enough for
+            // precise pointer drags on narrow rows.
+            const Text(
+              'Ambient volume',
+              style: TextStyle(fontSize: 12),
+            ),
             Expanded(
               child: Slider(
                 value: settings.ambientVolume,

@@ -808,7 +808,6 @@ class _AppShellState extends State<AppShell> {
           controller: widget.timerController,
           taskController: widget.taskController,
           categories: widget.settingsController.settings.categories,
-          onOpenSettings: () => _selectSection(2),
           onToggleMiniMode: widget.onToggleMiniMode,
         );
       case 1:
@@ -828,72 +827,170 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  Color _navColor(BuildContext context, int index) => _index == index
-      ? AppTheme.brandCrimson
-      : Theme.of(context).colorScheme.onSurface;
+  /// Compact 48px top bar: wordmark with a subtle dot mark on the left,
+  /// ghost nav buttons on the right. The only navigation in the app.
+  Widget _buildTopBar(
+    BuildContext context, {
+    required AppPalette palette,
+    required bool compact,
+  }) {
+    return Container(
+      height: 48,
+      color: palette.surface,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: palette.focusAccent,
+            ),
+          ),
+          // The wordmark is hidden on narrow (icon-nav) layouts so the nav
+          // buttons always fit.
+          if (!compact) ...<Widget>[
+            const SizedBox(width: 10),
+            Text(
+              'Pomodoro Tracker',
+              style: TextStyle(
+                color: palette.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ],
+          const Expanded(child: SizedBox()),
+          if (compact)
+            ...<Widget>[
+              _NavIconButton(
+                icon: Icons.timer_outlined,
+                tooltip: 'Timer',
+                selected: _index == 0,
+                palette: palette,
+                onTap: () => _selectSection(0),
+              ),
+              _NavIconButton(
+                icon: Icons.bar_chart,
+                tooltip: 'Stats',
+                selected: _index == 1,
+                palette: palette,
+                onTap: () => _selectSection(1),
+              ),
+              _NavIconButton(
+                icon: Icons.settings_outlined,
+                tooltip: 'Settings',
+                selected: _index == 2,
+                palette: palette,
+                onTap: () => _selectSection(2),
+              ),
+            ]
+          else
+            ...<Widget>[
+              _NavTextButton(
+                label: 'Timer',
+                selected: _index == 0,
+                palette: palette,
+                onTap: () => _selectSection(0),
+              ),
+              _NavTextButton(
+                label: 'Stats',
+                selected: _index == 1,
+                palette: palette,
+                onTap: () => _selectSection(1),
+              ),
+              _NavTextButton(
+                label: 'Settings',
+                selected: _index == 2,
+                palette: palette,
+                onTap: () => _selectSection(2),
+              ),
+            ],
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette palette = context.palette;
     final bool compact = MediaQuery.sizeOf(context).width < 480;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pomodoro Tracker'),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: SizedBox(
-            height: 1,
-            child: ColoredBox(color: AppTheme.brandCrimson),
-          ),
-        ),
-        actions: compact
-            ? <Widget>[
-                IconButton(
-                  onPressed: () => _selectSection(0),
-                  tooltip: 'Timer',
-                  icon: Icon(
-                    Icons.timer_outlined,
-                    color: _navColor(context, 0),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _selectSection(1),
-                  tooltip: 'Stats',
-                  icon: Icon(Icons.bar_chart, color: _navColor(context, 1)),
-                ),
-                IconButton(
-                  onPressed: () => _selectSection(2),
-                  tooltip: 'Settings',
-                  icon: Icon(
-                    Icons.settings_outlined,
-                    color: _navColor(context, 2),
-                  ),
-                ),
-              ]
-            : <Widget>[
-                TextButton(
-                  onPressed: () => _selectSection(0),
-                  child: Text(
-                    'Timer',
-                    style: TextStyle(color: _navColor(context, 0)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _selectSection(1),
-                  child: Text(
-                    'Stats',
-                    style: TextStyle(color: _navColor(context, 1)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _selectSection(2),
-                  child: Text(
-                    'Settings',
-                    style: TextStyle(color: _navColor(context, 2)),
-                  ),
-                ),
-              ],
+      body: Column(
+        children: <Widget>[
+          _buildTopBar(context, palette: palette, compact: compact),
+          Expanded(child: _buildBody()),
+        ],
       ),
-      body: _buildBody(),
+    );
+  }
+}
+
+/// Ghost nav icon button for the compact (<480px) top bar.
+class _NavIconButton extends StatelessWidget {
+  const _NavIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: tooltip,
+      icon: Icon(
+        icon,
+        color: selected ? palette.textPrimary : palette.textSecondary,
+      ),
+      style: IconButton.styleFrom(
+        backgroundColor: selected ? palette.surfaceRaised : null,
+      ),
+    );
+  }
+}
+
+/// Ghost nav text button: borderless, raised hover/selected fill.
+class _NavTextButton extends StatelessWidget {
+  const _NavTextButton({
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor:
+            selected ? palette.textPrimary : palette.textSecondary,
+        backgroundColor: selected ? palette.surfaceRaised : Colors.transparent,
+        overlayColor: palette.surfaceRaised,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        ),
+      ),
+      child: Text(label),
     );
   }
 }

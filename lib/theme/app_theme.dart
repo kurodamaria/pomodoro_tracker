@@ -1,9 +1,149 @@
 import 'package:flutter/material.dart';
 
+import '../models/timer_models.dart';
+
+/// Semantic palette extension carrying every design token of the app.
+///
+/// Widgets never hardcode colours: they read [AppPalette] through the theme
+/// so light and dark themes stay in sync by construction.
+@immutable
+class AppPalette extends ThemeExtension<AppPalette> {
+  const AppPalette({
+    required this.canvas,
+    required this.surface,
+    required this.surfaceRaised,
+    required this.hairline,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.focusAccent,
+    required this.shortBreakAccent,
+    required this.longBreakAccent,
+  });
+
+  /// App background (also the resize-gutter backdrop colour).
+  final Color canvas;
+
+  /// Task rail and raised surfaces.
+  final Color surface;
+
+  /// Hover fills, active segmented thumbs, input backgrounds.
+  final Color surfaceRaised;
+
+  /// 1px structural lines: dividers, ring track, card borders.
+  final Color hairline;
+
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+
+  final Color focusAccent;
+  final Color shortBreakAccent;
+  final Color longBreakAccent;
+
+  /// Dark-tuned palette: deep warm charcoal, tuned for long focus sessions.
+  static const AppPalette dark = AppPalette(
+    canvas: Color(0xFF121011),
+    surface: Color(0xFF1A1617),
+    surfaceRaised: Color(0xFF221D1F),
+    hairline: Color(0xFF2E2729),
+    textPrimary: Color(0xFFF5F1F2),
+    textSecondary: Color(0xFFA89FA2),
+    textMuted: Color(0xFF746B6E),
+    focusAccent: Color(0xFFD9534F),
+    shortBreakAccent: Color(0xFF47B0A8),
+    longBreakAccent: Color(0xFF5590CF),
+  );
+
+  /// Light-tuned palette: warm paper neutrals, slightly deepened accents.
+  static const AppPalette light = AppPalette(
+    canvas: Color(0xFFFAF8F7),
+    surface: Color(0xFFFFFFFF),
+    surfaceRaised: Color(0xFFF2EEEC),
+    hairline: Color(0xFFE2DCDA),
+    textPrimary: Color(0xFF1C1819),
+    textSecondary: Color(0xFF645C5E),
+    textMuted: Color(0xFF948B8E),
+    focusAccent: Color(0xFFC94A4A),
+    shortBreakAccent: Color(0xFF3A8E89),
+    longBreakAccent: Color(0xFF3E73AB),
+  );
+
+  /// The mode accent for [phase] inside this palette.
+  Color accentFor(TimerPhase phase) {
+    switch (phase) {
+      case TimerPhase.pomodoro:
+        return focusAccent;
+      case TimerPhase.shortBreak:
+        return shortBreakAccent;
+      case TimerPhase.longBreak:
+        return longBreakAccent;
+    }
+  }
+
+  @override
+  AppPalette copyWith({
+    Color? canvas,
+    Color? surface,
+    Color? surfaceRaised,
+    Color? hairline,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
+    Color? focusAccent,
+    Color? shortBreakAccent,
+    Color? longBreakAccent,
+  }) {
+    return AppPalette(
+      canvas: canvas ?? this.canvas,
+      surface: surface ?? this.surface,
+      surfaceRaised: surfaceRaised ?? this.surfaceRaised,
+      hairline: hairline ?? this.hairline,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textMuted: textMuted ?? this.textMuted,
+      focusAccent: focusAccent ?? this.focusAccent,
+      shortBreakAccent: shortBreakAccent ?? this.shortBreakAccent,
+      longBreakAccent: longBreakAccent ?? this.longBreakAccent,
+    );
+  }
+
+  @override
+  AppPalette lerp(covariant AppPalette? other, double t) {
+    if (other == null) {
+      return this;
+    }
+    if (t <= 0) {
+      return this;
+    }
+    if (t >= 1) {
+      return other;
+    }
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppPalette(
+      canvas: mix(canvas, other.canvas),
+      surface: mix(surface, other.surface),
+      surfaceRaised: mix(surfaceRaised, other.surfaceRaised),
+      hairline: mix(hairline, other.hairline),
+      textPrimary: mix(textPrimary, other.textPrimary),
+      textSecondary: mix(textSecondary, other.textSecondary),
+      textMuted: mix(textMuted, other.textMuted),
+      focusAccent: mix(focusAccent, other.focusAccent),
+      shortBreakAccent: mix(shortBreakAccent, other.shortBreakAccent),
+      longBreakAccent: mix(longBreakAccent, other.longBreakAccent),
+    );
+  }
+}
+
+/// Convenience accessor: `context.palette`.
+extension AppPaletteContext on BuildContext {
+  AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
+}
+
 /// Central theme tokens and `ThemeData` factories for the app.
 ///
-/// Every color used across screens and widgets should come from here so that
-/// light and dark themes stay in sync.
+/// Every colour used across screens and widgets comes from [AppPalette] so
+/// light and dark themes stay in sync by construction.
 class AppTheme {
   const AppTheme._();
 
@@ -20,52 +160,110 @@ class AppTheme {
   static const Color actionGreen = Color(0xFF4CAF50);
 
   /// Background used for text inputs in the light theme.
-  static const Color lightInputBg = Color(0xFFF5F5F5);
+  static const Color lightInputBg = Color(0xFFF2EEEC);
 
-  /// Corner radius for cards and modal surfaces.
-  static const double cardRadius = 6.0;
+  /// Corner radius for cards and modal surfaces (subtle desktop rounding).
+  static const double cardRadius = 10.0;
 
   /// Corner radius for buttons, inputs, chips, and other controls.
-  static const double controlRadius = 4.0;
+  static const double controlRadius = 6.0;
 
-  static const Color _lightDivider = Color(0xFFE0E0E0);
+  /// System UI font stack (no bundled fonts): variable Segoe on Windows,
+  /// falling back to SF Pro Text on macOS and Roboto on other platforms.
+  static const String fontFamily = 'Segoe UI';
+  static const List<String> fontFamilyFallback = <String>[
+    'Segoe UI Variable Display',
+    'SF Pro Text',
+    'Roboto',
+  ];
 
-  static ThemeData light() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: brandCrimson,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: brandCrimson,
-    );
+  static ThemeData light() => _build(AppPalette.light, Brightness.light);
+
+  static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
+
+  static ThemeData _build(AppPalette palette, Brightness brightness) {
+    final ColorScheme colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: palette.focusAccent,
+          brightness: brightness,
+        ).copyWith(
+          primary: palette.focusAccent,
+          secondary: palette.shortBreakAccent,
+          tertiary: palette.longBreakAccent,
+          surface: palette.surface,
+          onSurface: palette.textPrimary,
+          onSurfaceVariant: palette.textSecondary,
+          outline: palette.hairline,
+          outlineVariant: palette.hairline,
+        );
+
+    final TextTheme textTheme =
+        const TextTheme(
+          displayLarge: TextStyle(
+            fontSize: 96,
+            fontWeight: FontWeight.w300,
+            letterSpacing: -2.5,
+            fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+          ),
+          displayMedium: TextStyle(
+            fontSize: 48,
+            fontWeight: FontWeight.w400,
+            letterSpacing: -1.5,
+            fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+          ),
+          headlineSmall: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+          bodyMedium: TextStyle(fontSize: 15, height: 1.4),
+          bodySmall: TextStyle(fontSize: 13, height: 1.4),
+          labelSmall: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.6,
+          ),
+        ).apply(
+          bodyColor: palette.textPrimary,
+          displayColor: palette.textPrimary,
+        );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFFFFFFF),
-      dividerColor: _lightDivider,
-      dividerTheme: const DividerThemeData(
-        color: _lightDivider,
+      scaffoldBackgroundColor: palette.canvas,
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
+      textTheme: textTheme,
+      dividerColor: palette.hairline,
+      dividerTheme: DividerThemeData(
+        color: palette.hairline,
         thickness: 1,
         space: 1,
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFFFFFFF),
-        foregroundColor: Color(0xFF1A1A1A),
+      appBarTheme: AppBarTheme(
+        backgroundColor: palette.surface,
+        foregroundColor: palette.textPrimary,
         elevation: 0,
       ),
       cardTheme: CardThemeData(
+        color: palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
         ),
       ),
       dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(cardRadius),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          foregroundColor: palette.textPrimary,
+          side: BorderSide(color: palette.hairline),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(controlRadius),
           ),
@@ -80,12 +278,24 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightInputBg,
+        fillColor: palette.surfaceRaised,
+        hintStyle: TextStyle(color: palette.textMuted),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(controlRadius),
+          borderSide: BorderSide(color: palette.hairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
+          borderSide: BorderSide(color: palette.hairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(controlRadius),
+          borderSide: BorderSide(color: palette.focusAccent),
         ),
       ),
       chipTheme: ChipThemeData(
+        backgroundColor: palette.surfaceRaised,
+        side: BorderSide(color: palette.hairline),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(controlRadius),
         ),
@@ -99,68 +309,7 @@ class AppTheme {
           ),
         ),
       ),
-    );
-  }
-
-  static ThemeData dark() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: brandCrimson,
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: brandCrimson,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: colorScheme,
-      appBarTheme: const AppBarTheme(
-        elevation: 0,
-      ),
-      cardTheme: CardThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(cardRadius),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(cardRadius),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(controlRadius),
-          ),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(controlRadius),
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(controlRadius),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(controlRadius),
-        ),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll<RoundedRectangleBorder>(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(controlRadius),
-            ),
-          ),
-        ),
-      ),
+      extensions: <ThemeExtension<dynamic>>[palette],
     );
   }
 }
