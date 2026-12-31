@@ -36,11 +36,11 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 15) — ACTIVE, AWAITING KURO GO/NO-GO
-- Repo on `main` @ `2c1f7f1`, tag `v1.1.0` pushed. Tree clean.
-- Repo-presentation slice: added CHANGELOG.md (v1.0.0 + v1.1.0 entries),
-  moved 30 one-off Win32/visual probes under tool/probes/, README architecture
-  line updated. 140/140 green, analyze clean.
+## Current state (as of 2026-12-31, iteration 16) — ACTIVE, AWAITING KURO GO/NO-GO
+- Repo on `main` @ `ff64a7e`, tag `v1.1.0` pushed. Tree clean.
+- Edge-case hardening review: audited _handleKeyEvent + timer_controller edge
+  semantics (skip/doneEarly/selectPhase from idle & paused) — no bugs found;
+  added 3 regression tests (143/143 green).
 - Smoke instance (pid 47716, %TEMP%\pt_portable_smoke) still running for Kuro.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
@@ -50,7 +50,7 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
   error) — use [System.IO.Compression.ZipFile]::ExtractToDirectory instead.
 - The smoke-test instance (from TEMP) is the running app for Kuro now; the
   build/-path instance was killed to avoid a duplicate.
-- Roadmap P1–P7 COMPLETE. 140/140 tests green, analyze clean.
+- Roadmap P1–P7 COMPLETE. 143/143 tests green, analyze clean.
 - Awaiting Kuro's go/no-go on world-#1 status. If she ships feedback, fold it as
   a new slice; if she declares world #1 or says stop, disable the loop job.
 - Gemini pair channel UNRELIABLE: send via chrome_evaluate execCommand('insertText')
