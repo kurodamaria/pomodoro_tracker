@@ -36,29 +36,29 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 10) — ACTIVE
-- Repo on `main` @ `9520f2b`. 139/139 tests green, analyze clean, release build OK.
-- DONE this mission: resize-lag fixes `274639a`+`4eba0f4` (Kuro testing); P1 command
-  center `1ff4189`; P2 motion `05f329d`; P3 instantness+shortcuts `9ab9991`;
-  P4 desktop-native `1f594e3`; P5 audio+notifications `83b2e45` (per-phase chime
-  identity + brand-voice copy single source); P6 first pass `9520f2b` (EmptyState
-  widget replacing three italic one-liners; onboarding icons + progress-dot row
-  replacing "Step N of M"; app/tray icons verified present; golden p4_context_menu
-  regenerated after a 36x36px AA-level diff).
-- P6 REMAINING: settings UX review + parity cross-check vs
-  Focusbooster/Session/BeatTheme/Pomofocus (roadmap's last open sub-items).
-- Gemini pair channel UNRELIABLE: P5 + P6 contracts sent via execCommand('insertText')
-  on div.ql-editor + click button[aria-label="Send message"] (uid fills go stale
-  instantly). No Gemini reply rendered yet this session (P4 review stuck on a
-  collapsed thinking node). Check her replies async; fold into remaining work.
+## Current state (as of 2026-12-31, iteration 11) — ACTIVE
+- Repo on `main` @ `3ec62d8`. 140/140 tests green, analyze clean, release build OK.
+- P6 COMPLETE this iteration: Gemini's P6 review folded (`3ec62d8`) — empty-state
+  body → 'Press Space or add a task above to begin.', By-Category empty headline →
+  'No sessions in this range', Semantics('Step N of M') around the onboarding dot
+  row; plus chime preview buttons (keys preview_focus_chime/preview_break_chime) in
+  Settings > Notifications wired through AppShell.soundService → SettingsScreen.soundService, spy-covered by the new test. Parity cross-check CLOSED: Focusbooster
+  (category focus), Session (desktop/tray), BeatTheme (motion/tokens), Pomofocus
+  (task-driven pomodoro) feature parity all present via P1–P5.
+- Roadmap P1–P6 DONE. NEXT SLICE = P7 release cut per Gemini's P6 review: bump
+  pubspec.yaml to 1.1.0+2, update README.md for P1–P6, run tool/package_windows.ps1,
+  report final ZIP size + SHA-256 + commit hash. (Chime previews already shipped.)
+- Gemini pair channel UNRELIABLE: send via chrome_evaluate execCommand('insertText')
+  on div.ql-editor + chrome_click button[aria-label="Send message"]; uid fills go
+  stale instantly. Her P6 review DID render this time (checked via body.innerText
+  slice after 'P6 CONTRACT').
 - ENV QUIRK (documented, do not re-debug): this VM's desktop hit-testing is broken —
   WindowFromPoint returns nothing over the app; synthetic mouse_event/PostMessage
   clicks never reach the Flutter child; SendKeys only works while no route is open
   (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
   (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
   screenshots are unreliable → use widget-test goldens for visual evidence.
-- Next: finish P6 (settings UX + parity cross-check), then the mission roadmap is
-  complete — report world-#1 candidate status to Kuro.
+- After P7: report world-#1 candidate status to Kuro and await go/no-go.
 - Note: app instance (debug, pid varies) has a RUNNING timer from Kuro's testing.
 
 ## Verify bar (every slice)
