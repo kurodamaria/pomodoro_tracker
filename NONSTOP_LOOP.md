@@ -36,7 +36,14 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 24) — ACTIVE, AWAITING KURO GO/NO-GO
+## Current state (as of 2026-12-31, iteration 25) — ACTIVE, AWAITING KURO GO/NO-GO
+- CI GOLDEN FLAKE FIXED (`37297d8`): run for `12288db` failed twice with
+  "p4_context_menu.png 0.03% / 1332px diff" — same code that passed locally
+  and in earlier runs. Cause: goldens rasterized on Kuro's machine; CI
+  runners' Skia AA differs slightly (CPU SIMD paths). Fix: tolerant golden
+  comparator in test/p4_visual_test.dart (LocalFileComparator subclass,
+  passes at diffPercent <= 0.002; real regressions still fail) + ci.yml now
+  uploads test/failures/ as artifact on failure. CI green on 37297d8.
 - FINAL AUDIT at HEAD `de7bcda`: flutter analyze clean, 143/143 tests green,
   flutter build windows --release OK, tree clean, origin in sync. All four
   post-badge CI runs green (de7bcda, 741d625, 0877ed0).
