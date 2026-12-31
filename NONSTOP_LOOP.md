@@ -36,8 +36,8 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 8) — ACTIVE
-- Repo on `main` @ `1f594e3`. 131/131 tests green, analyze clean, release build OK.
+## Current state (as of 2026-12-31, iteration 9) — ACTIVE
+- Repo on `main` @ `83b2e45`. 138/138 tests green, analyze clean, release build OK.
 - DONE this mission: resize-lag fixes `274639a`+`4eba0f4` (Kuro testing); P1 command
   center `1ff4189` (two-column layout, hero ring, top-bar nav); P2 motion `05f329d`
   (PressableScale micro-interactions, spring phase transitions, celebration choreography);
@@ -48,16 +48,25 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
   task-row right-click context menu (mark done / start focus), mini-mode palette
   parity, onAccent token; visual evidence via goldens test/goldens/p4_context_menu.png
   + p4_mini_mode.png regenerated with
-  `flutter test test/p4_visual_test.dart --update-goldens`).
+  `flutter test test/p4_visual_test.dart --update-goldens`);
+  P5 audio+notifications `83b2e45` (per-phase chime identity: buildFocusDoneWav
+  E5→B5 two-note reward + buildBreakOverWav A4-C#5-E5 arpeggio in sound_service.dart;
+  playFocusComplete/playBreakOver gate on playAlarmSound; brand-voice copy single source
+  lib/services/notification_copy.dart used by OS toast + in-app banner; tests in
+  sound_service_test + notification_copy_test).
+- Gemini pair channel is UNRELIABLE this session: her P4-review reply stalled on a
+  collapsed thinking node (never rendered a body); P5 contract was sent via
+  execCommand('insertText') on div.ql-editor + click button[aria-label="Send message"]
+  (uid fills go stale instantly on this page). Check her replies async next wake-up.
 - ENV QUIRK (documented, do not re-debug): this VM's desktop hit-testing is broken —
   WindowFromPoint returns nothing over the app; synthetic mouse_event/PostMessage
   clicks never reach the Flutter child; SendKeys only works while no route is open
   (canPop() gate in _handleKeyEvent); the app's GL surface presents sporadically
   (min/restore via tool/min_restore.ps1 forces a repaint). Live interactive
   screenshots are unreliable → use widget-test goldens for visual evidence.
-- Next: P5 audio & notification design (distinct mode-change/completion sound
-  identity; notification copy + visuals matching the brand). Draft P5 contract,
-  send to Gemini, fold answers, implement.
+- Next: P6 final polish pass (icon set, app icon/branding, empty states, onboarding
+  flow, settings UX; cross-check vs Focusbooster/Session/BeatTheme/Pomofocus parity).
+  Draft P6 contract, send to Gemini, fold answers, implement.
 - Note: app instance (debug, pid varies) has a RUNNING timer from Kuro's testing.
 
 ## Verify bar (every slice)
