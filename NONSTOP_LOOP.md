@@ -36,18 +36,19 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 6) — ACTIVE
-- Repo on `main` @ `05f329d`. 118/118 tests green, analyze clean, release build OK.
+## Current state (as of 2026-12-31, iteration 7) — ACTIVE
+- Repo on `main` @ `9ab9991`. 125/125 tests green, analyze clean, release build OK.
 - DONE this mission: resize-lag fixes `274639a`+`4eba0f4` (Kuro testing); P1 command
   center `1ff4189` (two-column layout, hero ring, top-bar nav); P2 motion `05f329d`
-  (PressableScale micro-interactions, spring phase transitions, celebration choreography).
-- P2 visual verification PASS: ring/digits/switcher/rail render clean at 880x720; the
-  orange edge strip in window captures = background seen through the invisible DWM
-  resize border (last ~8px of the window rect), NOT app content — proven by pixel
-  sampling (client area x<=868 clean (26,22,23); strip only at x872-878, colors vary
-  with position = background). Window uses standard WS_OVERLAPPEDWINDOW title bar.
-- Next: P3 perceived instantness (optimistic UI, keyboard shortcuts start/pause/skip/
-  mode/mini). Draft P3 contract, send to Gemini, fold answers, implement.
+  (PressableScale micro-interactions, spring phase transitions, celebration choreography);
+  P3 instantness+shortcuts `9ab9991` (digit 1/2/3 phase jumps matching mouse parity,
+  Space start/pause toggle, Esc stop, S skip, Ctrl/Meta/Alt guard, tooltips on all
+  hotkeyed controls, optimistic task completion — 0 dead frames found in audit).
+- P3 audit finding: SettingsController mutators all notify before persist (clean);
+  TaskController.toggleComplete syncs state then unawaited persist — no dead frames.
+- Next: P4 desktop-native integration (window controls polish, tray behavior,
+  context menus, notification design, mini-mode refinement). Draft P4 contract,
+  send to Gemini, fold answers, implement.
 - Note: app currently has a RUNNING timer ("NEXT LONG BREAK" chip) from Kuro's testing.
 
 ## Verify bar (every slice)
