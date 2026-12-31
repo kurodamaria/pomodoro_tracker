@@ -106,4 +106,5 @@ Outputs into gitignored `dist/`:
 - `lib/screens/`, `lib/widgets/` — small composable widgets.
 - `lib/theme/app_theme.dart` — all colors, typography and theme tokens.
 - `tool/` — `package_windows.ps1` (release packaging), `installer.iss`
-  (Inno Setup), `snapshot.py` (architectural snapshot).
+  (Inno Setup), `snapshot.py` (architectural snapshot), `probes/` (one-off
+  Win32/visual diagnostic scripts kept for history).
