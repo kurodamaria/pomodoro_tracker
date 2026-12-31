@@ -168,6 +168,25 @@ class AppTheme {
   /// Corner radius for buttons, inputs, chips, and other controls.
   static const double controlRadius = 6.0;
 
+  // P2 motion tokens: crisp ease-out desktop motion (Linear/Raycast feel) —
+  // restrained deceleration, no overshoot bounce. Every animated widget
+  // collapses these to Duration.zero under MediaQuery.disableAnimations.
+
+  /// Press/hover feedback on controls.
+  static const Duration kFastMotion = Duration(milliseconds: 90);
+
+  /// Per-digit rolling transitions on the timer display.
+  static const Duration kDigitMotion = Duration(milliseconds: 180);
+
+  /// Sliding mode-switcher pill and ring arc easing.
+  static const Duration kStandardMotion = Duration(milliseconds: 220);
+
+  /// Accent palette cross-fade on phase switch.
+  static const Duration kAccentMotion = Duration(milliseconds: 280);
+
+  /// Crisp ease-out curve shared by all P2 motion (no overshoot).
+  static const Cubic kMotionCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+
   /// System UI font stack (no bundled fonts): variable Segoe on Windows,
   /// falling back to SF Pro Text on macOS and Roboto on other platforms.
   static const String fontFamily = 'Segoe UI';

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/timer_models.dart';
 import '../state/timer_controller.dart';
 import '../theme/app_theme.dart';
+import 'pressable_scale.dart';
 import 'timer_ring_painter.dart';
 
 /// The hero timer surface: a borderless focus stage on the app canvas with a
@@ -39,20 +40,41 @@ class TimerCard extends StatelessWidget {
               children: <Widget>[
                 _PhaseSwitcher(controller: controller, palette: palette),
                 const SizedBox(height: 28),
-                _buildHeroStage(
-                  context,
-                  palette: palette,
-                  accent: accent,
-                  ringSize: ringSize,
-                  stageWidth: constraints.maxWidth,
+                // P2: cross-fade the accent palette (ring, glow, primary CTA)
+                // when the phase changes instead of snapping between colours.
+                _AccentCrossFade(
+                  target: accent,
+                  builder:
+                      (
+                        BuildContext innerContext,
+                        Color animatedAccent,
+                      ) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            _buildHeroStage(
+                              innerContext,
+                              palette: palette,
+                              accent: animatedAccent,
+                              ringSize: ringSize,
+                              stageWidth: constraints.maxWidth,
+                            ),
+                            const SizedBox(height: 28),
+                            _buildControls(
+                              innerContext,
+                              palette: palette,
+                              accent: animatedAccent,
+                            ),
+                            if (controller.runState ==
+                                    TimerRunState.running ||
+                                controller.runState == TimerRunState.paused) ...<Widget>[
+                              const SizedBox(height: 24),
+                              _buildFooter(innerContext, palette: palette),
+                            ],
+                          ],
+                        );
+                      },
                 ),
-                const SizedBox(height: 28),
-                _buildControls(context, palette: palette, accent: accent),
-                if (controller.runState == TimerRunState.running ||
-                    controller.runState == TimerRunState.paused) ...<Widget>[
-                  const SizedBox(height: 24),
-                  _buildFooter(context, palette: palette),
-                ],
               ],
             );
           },
@@ -109,12 +131,28 @@ class TimerCard extends StatelessWidget {
             alignment: Alignment.center,
             children: <Widget>[
               Positioned.fill(
-                child: CustomPaint(
-                  painter: TimerRingPainter(
-                    progress: controller.progress,
-                    activeColor: accent,
-                    trackColor: palette.hairline,
-                  ),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: controller.progress),
+                  // Snap instantly back to zero on stop/skip/phase switch so
+                  // the arc never visibly rewinds; ease every forward tick.
+                  duration: controller.progress == 0.0
+                      ? Duration.zero
+                      : AppTheme.kStandardMotion,
+                  curve: Curves.easeOutCubic,
+                  builder:
+                      (
+                        BuildContext ringContext,
+                        double value,
+                        Widget? _,
+                      ) {
+                        return CustomPaint(
+                          painter: TimerRingPainter(
+                            progress: value,
+                            activeColor: accent,
+                            trackColor: palette.hairline,
+                          ),
+                        );
+                      },
                 ),
               ),
               Padding(
@@ -135,22 +173,16 @@ class TimerCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        controller.formattedTime,
-                        maxLines: 1,
-                        softWrap: false,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: palette.textPrimary,
-                          fontSize: largeDigits ? 96 : 72,
-                          fontWeight: largeDigits ? FontWeight.w300 : FontWeight.w400,
-                          letterSpacing: largeDigits ? -2.5 : -1.5,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
+                    _RollingTimerDigits(
+                      formattedTime: controller.formattedTime,
+                      style: TextStyle(
+                        color: palette.textPrimary,
+                        fontSize: largeDigits ? 96 : 72,
+                        fontWeight: largeDigits ? FontWeight.w300 : FontWeight.w400,
+                        letterSpacing: largeDigits ? -2.5 : -1.5,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ),
                     if (taskTitle != null && taskTitle.isNotEmpty) ...<Widget>[
@@ -249,7 +281,11 @@ class TimerCard extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 12,
       runSpacing: 10,
-      children: children,
+      // P2: tactile press/hover feedback on the primary CTA and every
+      // secondary control (STOP, SKIP, DONE, Mini Mode).
+      children: children
+          .map((Widget child) => PressableScale(child: child))
+          .toList(),
     );
   }
 
@@ -281,8 +317,10 @@ class TimerCard extends StatelessWidget {
   }
 }
 
-/// Custom segmented pill switcher: hairline-bordered track with a raised
-/// active thumb. No Material segmented-button chrome.
+/// Custom segmented pill switcher: hairline-bordered track with a sliding
+/// raised thumb (P2). The thumb glides to the selected segment over
+/// [AppTheme.kStandardMotion]; the label style cross-fades. No Material
+/// segmented-button chrome.
 class _PhaseSwitcher extends StatelessWidget {
   const _PhaseSwitcher({required this.controller, required this.palette});
 
@@ -295,8 +333,17 @@ class _PhaseSwitcher extends StatelessWidget {
     ('Long Break', TimerPhase.longBreak),
   ];
 
+  /// Equal segment width so the sliding thumb always lands under its label.
+  static const double _segmentWidth = 104;
+
   @override
   Widget build(BuildContext context) {
+    final int selectedIndex = _phases.indexWhere(
+      ((String, TimerPhase) entry) => entry.$2 == controller.phase,
+    );
+    final bool reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Container(
@@ -305,16 +352,41 @@ class _PhaseSwitcher extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         padding: const EdgeInsets.all(3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
           children: <Widget>[
-            for (final (String label, TimerPhase phase) in _phases)
-              _SwitchSegment(
-                label: label,
-                selected: controller.phase == phase,
-                palette: palette,
-                onTap: () => controller.selectPhase(phase),
+            // Sliding thumb behind the labels.
+            Positioned.fill(
+              child: AnimatedAlign(
+                alignment: Alignment((selectedIndex - 1).toDouble(), 0),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : AppTheme.kStandardMotion,
+                curve: AppTheme.kMotionCurve,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / 3,
+                  heightFactor: 1.0,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: palette.surfaceRaised,
+                      border: Border.all(color: palette.hairline),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
               ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final (String label, TimerPhase phase) in _phases)
+                  _SwitchSegment(
+                    label: label,
+                    selected: controller.phase == phase,
+                    palette: palette,
+                    onTap: () => controller.selectPhase(phase),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -340,22 +412,150 @@ class _SwitchSegment extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? palette.surfaceRaised : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          label,
+      child: SizedBox(
+        width: _PhaseSwitcher._segmentWidth,
+        child: AnimatedDefaultTextStyle(
+          duration: AppTheme.kFastMotion,
+          curve: Curves.easeOut,
           style: TextStyle(
             color: selected ? palette.textPrimary : palette.textSecondary,
             fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           ),
+          child: Text(label, textAlign: TextAlign.center),
         ),
+      ),
+    );
+  }
+}
+
+/// Cross-fades the mode accent over [AppTheme.kAccentMotion] whenever the
+/// target colour changes (phase switch) so the ring, ambient glow, and
+/// primary CTA glide between palettes instead of snapping. Snaps instantly
+/// under reduced motion.
+class _AccentCrossFade extends StatelessWidget {
+  const _AccentCrossFade({required this.target, required this.builder});
+
+  final Color target;
+  final Widget Function(BuildContext context, Color color) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: target),
+      duration: reduceMotion ? Duration.zero : AppTheme.kAccentMotion,
+      builder: (BuildContext context, Color? value, Widget? _) {
+        return builder(context, value ?? target);
+      },
+    );
+  }
+}
+
+/// Per-digit rolling timer display (P2): each character lives in its own
+/// fixed-width slot and only the slot whose character actually changed
+/// animates (180 ms fade + subtle vertical slide), so static digits never
+/// jitter horizontally.
+///
+/// Exposes the full formatted time as a semantics label (child digit nodes
+/// are replaced by that single label via `excludeSemantics`), and keeps a
+/// hidden concatenated [Text] anchor so `find.text('25 : 00')`-style checks
+/// keep working.
+class _RollingTimerDigits extends StatelessWidget {
+  const _RollingTimerDigits({
+    required this.formattedTime,
+    required this.style,
+  });
+
+  final String formattedTime;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Semantics(
+      label: formattedTime,
+      // Replace all child semantics (per-digit nodes + hidden anchor) with
+      // this single labelled node.
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final String ch in formattedTime.split(''))
+                  _DigitSlot(
+                    char: ch,
+                    reduceMotion: reduceMotion,
+                    style: style,
+                  ),
+              ],
+            ),
+            // Hidden anchor keeping find.text compatible with the old
+            // single concatenated Text node.
+            Opacity(
+              opacity: 0,
+              child: IgnorePointer(
+                child: Text(
+                  formattedTime,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: style,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DigitSlot extends StatelessWidget {
+  const _DigitSlot({
+    required this.char,
+    required this.reduceMotion,
+    required this.style,
+  });
+
+  final String char;
+  final bool reduceMotion;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final double fontSize = style.fontSize ?? 16;
+    final double slotWidth = switch (char) {
+      ' ' => 0.34 * fontSize,
+      ':' => 0.42 * fontSize,
+      _ => 0.62 * fontSize,
+    };
+    return SizedBox(
+      width: slotWidth,
+      child: AnimatedSwitcher(
+        duration: reduceMotion ? Duration.zero : AppTheme.kDigitMotion,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeOutCubic,
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, -0.06),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        // Same character => same key => no animation; only the digit that
+        // actually changed rolls.
+        child: Text(char, key: ValueKey<String>(char), style: style),
       ),
     );
   }

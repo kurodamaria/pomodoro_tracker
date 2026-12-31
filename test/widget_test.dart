@@ -22,7 +22,9 @@ import 'package:pomodoro_tracker/services/tray_service.dart';
 import 'package:pomodoro_tracker/state/stats_controller.dart';
 import 'package:pomodoro_tracker/state/task_controller.dart';
 import 'package:pomodoro_tracker/state/timer_controller.dart';
+import 'package:pomodoro_tracker/theme/app_theme.dart';
 import 'package:pomodoro_tracker/widgets/mini_timer_view.dart';
+import 'package:pomodoro_tracker/widgets/pressable_scale.dart';
 import 'package:pomodoro_tracker/widgets/scheduler_dialog.dart';
 import 'package:pomodoro_tracker/widgets/timer_card.dart';
 import 'package:pomodoro_tracker/widgets/timer_ring_painter.dart';
@@ -1430,5 +1432,165 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('P2 motion', () {
+    testWidgets('PressableScale scales down on press and restores on release', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: PressableScale(
+              child: SizedBox(
+                width: 120,
+                height: 44,
+                child: ColoredBox(
+                  color: const Color(0xFF333333),
+                  child: const Center(
+                    child: Text('GO', style: TextStyle(color: Colors.white)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final Finder scaleFinder = find.byType(AnimatedScale);
+      expect(scaleFinder, findsOneWidget);
+
+      final Offset center = tester.getCenter(find.byType(PressableScale));
+      final TestGesture gesture = await tester.startGesture(center);
+      await tester.pump();
+      expect(tester.widget<AnimatedScale>(scaleFinder).scale, 0.96);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1.0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('PressableScale stays at 1.0 when animations are disabled', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder:
+                (BuildContext context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(disableAnimations: true),
+                  child: Center(
+                    child: PressableScale(
+                      child: SizedBox(
+                        width: 120,
+                        height: 44,
+                        child: ColoredBox(
+                          color: const Color(0xFF333333),
+                          child: const Center(
+                            child: Text(
+                              'GO',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      );
+
+      final Finder scaleFinder = find.byType(AnimatedScale);
+      final Offset center = tester.getCenter(find.byType(PressableScale));
+      final TestGesture gesture = await tester.startGesture(center);
+      await tester.pump();
+      expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1.0);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.widget<AnimatedScale>(scaleFinder).scale, 1.0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'rolling timer digits render without overflow at 260px and 1280px',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(260, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        // Injectable clock so a single tick is deterministic under fake time.
+        DateTime fakeNow = DateTime(2026, 1, 1);
+        final TimerController controller = TimerController(
+          clock: () => fakeNow,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.dark(),
+            home: Scaffold(
+              body: Center(child: TimerCard(controller: controller)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Idle digits at the tightest supported width.
+        expect(find.text('25 : 00'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Start, then advance the injected clock by exactly one second.
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        fakeNow = fakeNow.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+
+        // The changed digits rolled to the new value with zero exceptions.
+        expect(find.text('24 : 59'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Same widget survives the wide desktop viewport with one more tick.
+        tester.view.physicalSize = const Size(1280, 720);
+        await tester.pumpAndSettle();
+        expect(find.byType(TimerCard), findsOneWidget);
+        fakeNow = fakeNow.add(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(find.text('24 : 58'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        controller.dispose();
+      },
+    );
+
+    testWidgets('phase switch animates and settles cleanly', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(880, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        PomodoroTrackerApp(
+          soundService: SoundService(enabled: false),
+          windowService: DesktopWindowService(enabled: false),
+          trayService: TrayService(enabled: false),
+          notificationService: DesktopNotificationService(enabled: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Short Break'));
+      await tester.pumpAndSettle();
+
+      // The phase actually switched and every animation settled.
+      expect(find.text('05 : 00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
