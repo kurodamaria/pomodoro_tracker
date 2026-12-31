@@ -36,15 +36,14 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 18) — ACTIVE, AWAITING KURO GO/NO-GO
-- GitHub Release v1.1.0 CREATED with the portable ZIP attached:
-  https://github.com/kurodamaria/pomodoro_tracker/releases/tag/v1.1.0
-  (gh CLI authenticated as kurodamaria; release notes list P1–P6 features,
-  install steps, and the bundle SHA256).
-- Repo on `main` @ `d949561`; origin/main 8 commits behind (push waits for
-  next release cut). Tree clean; 143/143 green; smoke instance pid 47716 alive.
-- Loop is in a pure wait state: only Kuro's resize-lag verdict / go-no-go and
-  an Inno-Setup-capable machine remain.
+## Current state (as of 2026-12-31, iteration 19) — ACTIVE, AWAITING KURO GO/NO-GO
+- Title-bar theme audit: ALREADY world-class — registry-driven dark mode
+  (SystemPrefersLightTheme via ImmersiveColorSet), re-applied on
+  WM_SETTINGCHANGE, brand-colored client backdrop RGB(0x1A,0x11,0x11) in
+  win32_window.cpp. No gap, no change.
+- Repo on `main` @ `beefddd`; tree clean; 143/143 green; smoke instance alive.
+- Loop is in a pure wait state (6th idle wake-up): only Kuro's resize-lag
+  verdict / go-no-go and an Inno-Setup-capable machine remain.
 - PORTABLE-BUNDLE SMOKE TEST PASSED: extracted
   dist/PomodoroTracker-v1.1.0-windows-x64.zip to %TEMP%\pt_portable_smoke and
   ran pomodoro_tracker.exe from there — process alive, full runtime bundle
