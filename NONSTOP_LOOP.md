@@ -36,14 +36,19 @@ Mission: a desktop-class design/feel overhaul until every spec beats every compe
 - **P6 Final polish pass:** icon set, app icon/branding, empty states, onboarding flow,
   settings UX; cross-check against Focusbooster/Session/BeatTheme/Pomofocus feature parity.
 
-## Current state (as of 2026-12-31, iteration 5) — ACTIVE
-- Repo on `main` @ `398ffcb` (F2 smooth resize + themed gutter). 111/111 tests green.
-- Gemini signed off SHIP-READY on v1.0.0 previously; loop re-enabled for the polish mission.
-- P1 contract SENT to Gemini (command-center redesign: hero timer + ring, type scale,
-  dark-first tokens, custom components, motion spec; questions a–d on layout/theming).
-  Next wake: read her reply, fold answers in, implement P1.
-- Audit evidence: main view crams content top-left ~30% of 880x720; tiny boxed timer;
-  default Material controls; bolted-on stats/settings; no brand identity.
+## Current state (as of 2026-12-31, iteration 6) — ACTIVE
+- Repo on `main` @ `05f329d`. 118/118 tests green, analyze clean, release build OK.
+- DONE this mission: resize-lag fixes `274639a`+`4eba0f4` (Kuro testing); P1 command
+  center `1ff4189` (two-column layout, hero ring, top-bar nav); P2 motion `05f329d`
+  (PressableScale micro-interactions, spring phase transitions, celebration choreography).
+- P2 visual verification PASS: ring/digits/switcher/rail render clean at 880x720; the
+  orange edge strip in window captures = background seen through the invisible DWM
+  resize border (last ~8px of the window rect), NOT app content — proven by pixel
+  sampling (client area x<=868 clean (26,22,23); strip only at x872-878, colors vary
+  with position = background). Window uses standard WS_OVERLAPPEDWINDOW title bar.
+- Next: P3 perceived instantness (optimistic UI, keyboard shortcuts start/pause/skip/
+  mode/mini). Draft P3 contract, send to Gemini, fold answers, implement.
+- Note: app currently has a RUNNING timer ("NEXT LONG BREAK" chip) from Kuro's testing.
 
 ## Verify bar (every slice)
 `flutter analyze && flutter test` green before commit; commit directly; push only on
